@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920">
+<title>Home Cinema</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="backdrop"></div>
+<main id="home" class="screen"></main>
+<main id="detail" class="screen" hidden></main>
+<main id="search" class="screen" hidden></main>
+<main id="music" class="screen" hidden></main>
+<main id="album" class="screen" hidden></main>
+<main id="nowPlaying" class="screen" hidden></main>
+<section id="player" hidden>
+  <video id="video"></video>
+  <div id="subs"></div>
+  <div id="spinner" hidden></div>
+  <div id="osd">
+    <div id="osdTitle"></div>
+    <div id="track"><div id="fill"></div></div>
+    <div id="osdRow"><span id="now"></span><span id="hint"></span><span id="left"></span></div>
+  </div>
+  <div id="tracks" hidden></div>
+  <div id="playError" hidden></div>
+</section>
+<div id="message"></div>
+<script src="app.js"></script>
+<script src="music.js"></script>
+</body>
+</html>

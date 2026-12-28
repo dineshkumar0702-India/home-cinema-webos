@@ -1,0 +1,5 @@
+{
+  "id": "com.homecinema.nas.service",
+  "description": "Reads the DLNA library from the home NAS",
+  "services": [{ "name": "com.homecinema.nas.service", "description": "Library" }]
+}
