@@ -82,7 +82,7 @@ Many MKV and 4K files do not play in a computer browser. That is normal; the TV 
 
     npm run package
 
-This creates `dist/com.homecinema.nas_1.0.0_all.ipk`.
+This creates `dist/com.homecinema.nas_1.0.1_all.ipk`.
 
 ## Step 6: Prepare the TV
 
@@ -98,7 +98,7 @@ Run these one at a time. Replace `TV_IP` and `PASSPHRASE` with your own values:
 
     npx ares-setup-device --add mytv -i "host=TV_IP" -i "port=9922" -i "username=prisoner"
     npx ares-novacom --device mytv --getkey --passphrase PASSPHRASE
-    npx ares-install --device mytv dist/com.homecinema.nas_1.0.0_all.ipk
+    npx ares-install --device mytv dist/com.homecinema.nas_1.0.1_all.ipk
     npx ares-launch --device mytv com.homecinema.nas
 
 Home Cinema opens on the TV and stays in its list of apps. You can now turn Key Server off.

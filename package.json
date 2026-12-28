@@ -1,9 +1,11 @@
 {
   "name": "home-cinema-webos",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "license": "MIT",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "node tools/dev-server.js",
     "test": "node --test test/library.test.js test/artwork.test.js test/subtitles.test.js test/music.test.js",
