@@ -1,3 +1,5 @@
+<img src="docs/logo.png" width="180" alt="Home Cinema logo">
+
 # Home Cinema for LG webOS TV
 
 A Netflix / Apple TV style app that plays the movies, shows and music on your own NAS, directly on an LG TV.

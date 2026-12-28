@@ -7,7 +7,6 @@
   "scripts": {
     "dev": "node tools/dev-server.js",
     "test": "node --test test/library.test.js test/artwork.test.js test/subtitles.test.js test/music.test.js",
-    "icons": "node tools/make-icons.js",
     "package": "ares-package --no-minify app service -o dist"
   },
   "devDependencies": {
