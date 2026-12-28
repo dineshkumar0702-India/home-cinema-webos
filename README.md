@@ -21,13 +21,25 @@ The app comes without any movies or music. Use it with files you have the right 
 
 ## Step 1: Turn on the media server on your NAS
 
-On a WD My Cloud, open its dashboard in a browser, then:
+### WD My Cloud
 
-1. Go to **Settings > Media** and turn on **DLNA Media Server** (also called Media Streaming).
-2. Go to **Shares**, choose the share with your files, and turn on **Media Serving**.
-3. Give it time to scan your files.
+1. In a browser on your computer, open the My Cloud dashboard, usually `http://wdmycloud`, and sign in. If that does not open, use the NAS's IP address.
+2. Go to **Settings > Media**. Under **DLNA Media Server**, set **Media Streaming** to **ON**.
 
-Names differ between models and versions. On another NAS, look for "DLNA" or "media server" in its settings.
+   ![Settings, Media: Media Streaming is ON](docs/wd-media-streaming.png)
+
+3. Go to **Shares** and select the share that holds your movies. Under **Share Profile**, set **Media Serving** to **ON**.
+
+   ![Shares, Share Profile: Media Serving is ON](docs/wd-media-serving.png)
+
+4. Do the same for your music share, and any other share you want on the TV. **Public Access** can stay **OFF**.
+5. Go back to **Settings > Media** and check the **Media** line. **Videos** and **Music Tracks** should count up as the NAS scans your files. If they stay at 0, press **Rescan** next to **DLNA Database**.
+
+These steps are from a My Cloud with media server version 7.2.9. Newer versions may look different.
+
+### Other NAS models
+
+Look for "DLNA" or "media server" in the settings, turn it on, and choose the folders to share.
 
 > **Privacy:** a DLNA server has no password. Any device on your home network can see and play what it shares, so keep private files in a share that is not served.
 
@@ -121,7 +133,7 @@ Download the new version (keep your `service/tmdb-key.txt`), then run `npm insta
 
 **"The NAS has no video section"** or **"no list of all video files"**: your media server arranges its folders in a way the app does not know yet. Please open an issue with the server's name.
 
-**A file is missing**: the NAS may not have scanned it yet. Rescan or rebuild the media library in the NAS settings.
+**A file is missing**: the NAS may not have scanned it yet. On a WD My Cloud, go to **Settings > Media** and press **Rescan**. If that does not help, press **Rebuild**, which makes the list again from the start and can take much longer.
 
 **No posters**: check that `service/tmdb-key.txt` contains only the key, then repeat step 5 and install again.
 
