@@ -2,4 +2,6 @@ node_modules/
 dist/
 service/tmdb-key.txt
 service/nas-address.txt
+build/
+backups/
 LGWEBOS Developer Mode/

@@ -6,6 +6,7 @@ async function loadMusic() {
   musicBusy = true;
   try {
     const r = await callService('music', { location: store.get('location', undefined) });
+    if (demo) { musicBusy = false; return; }
     if (!r.returnValue) throw new Error(r.errorText);
     const next = { albums: r.albums, recordings: r.recordings };
     musicError = '';
@@ -44,6 +45,8 @@ async function shrink(src) {
 let coverSlots = 2;
 const coverQueue = [];
 function coverOf(a) { // resolves to an image address, or '' when the album has none
+  if (a.list) return a.tracks.length ? coverOf(a.tracks[0].album) : Promise.resolve('');
+  if (a.demo) return Promise.resolve('');
   if (!covers.has(a.key)) {
     covers.set(a.key, (async () => {
       const saved = await dbDo('readonly', (s) => s.get(a.key));
@@ -86,8 +89,7 @@ const songs = (n) => `${n} ${n === 1 ? 'song' : 'songs'}`;
 function openMusic(key) {
   const m = $('music');
   m.replaceChildren();
-  clearTimeout(backdropTimer);
-  $('backdrop').style.background = '';
+  paintBackdrop('');
   showScreen('music');
   const total = music ? music.albums.reduce((n, a) => n + a.tracks.length, 0) : 0;
   const head = el('musichead');
@@ -100,32 +102,37 @@ function openMusic(key) {
   head.append(b);
   m.append(head);
   if (music) {
-    const count = (l) => music.albums.filter((a) => a.language === l).length;
-    const groups = [...new Set(music.albums.map((a) => a.language))].sort((x, y) => (x === 'More Music') - (y === 'More Music') || count(y) - count(x));
-    for (const g of groups) {
-      m.append(el('grouphead', g, 'h2'));
-      const list = music.albums.filter((a) => a.language === g);
+    const block = (title, list) => {
+      m.append(el('grouphead', title, 'h2'));
       for (let i = 0; i < list.length; i += 7) {
         const r = el('tiles');
         r.dataset.row = 'tiles';
         r.append(...list.slice(i, i + 7).map((a) => tile(a, albumCaption(a), () => openAlbum(a))));
         m.append(r);
       }
-    }
+    };
+    const mine = myLists();
+    if (mine.length) block('Your Music', mine);
+    const count = (l) => music.albums.filter((a) => a.language === l).length;
+    const groups = [...new Set(music.albums.map((a) => a.language))].sort((x, y) => (x === 'More Music') - (y === 'More Music') || count(y) - count(x));
+    for (const g of groups) block(g, music.albums.filter((a) => a.language === g));
   }
-  m.scrollTop = 0;
+  glide(m, 'scrollTop', 0, true);
   focused = null;
   focus([...m.querySelectorAll('.tile')].find((c) => key && c.dataset.key === key) || m.querySelector('.f'));
 }
 function openAlbum(a, track) {
   if (screen !== 'album' && screen !== 'now') albumFrom = screen;
+  if (a.list) a = myLists().find((x) => x.key === a.key) || a; // songs may have been added since
   album = a;
   const d = $('album'), head = el('albumhead'), pic = el('cover big'), info = el('info'), b = el('buttons');
   paintCover(pic, a);
   pic.append(el('', a.title, 'b'));
   b.dataset.row = 'albumtop';
-  const list = a.tracks.map((t) => ({ ...t, album: a }));
-  b.append(button('▶  Play', () => { playMusic(list, 0); openNow(); }), button('Shuffle', () => { playMusic(list, 0, true); openNow(); }));
+  const list = a.tracks.map((t) => ({ ...t, album: t.album || a }));
+  if (list.length) b.append(button('▶  Play', () => { playMusic(list, 0); openNow(); }), button('Shuffle', () => { playMusic(list, 0, true); openNow(); }));
+  if (a.playlist) b.append(button('Rename', () => renamePlaylist(a)), button('Delete', () => deletePlaylist(a)));
+  if (!list.length) a = { ...a, artist: 'Add songs from the Now playing screen' };
   info.append(el('', a.title, 'h1'), el('meta', [a.artist, a.year, songs(a.tracks.length), mins(a.tracks.reduce((n, t) => n + (t.duration || 0), 0))].filter(Boolean).join(' · ')), b);
   head.append(pic, info);
   d.replaceChildren(head, ...list.map((t, i) => {
@@ -136,10 +143,9 @@ function openAlbum(a, track) {
     r.append(focusable(line, () => { playMusic(list, i); openNow(); }));
     return r;
   }));
-  clearTimeout(backdropTimer);
-  $('backdrop').style.background = '';
+  paintBackdrop('');
   showScreen('album');
-  d.scrollTop = 0;
+  glide(d, 'scrollTop', 0, true);
   markSong();
   focused = null;
   focus([...d.querySelectorAll('.song')].find((x) => track && x._url === track) || d.querySelector('.f'));
@@ -182,13 +188,14 @@ function skip(step) {
 const toggleMusic = () => { if (audio.paused) resumeMusic(); else audio.pause(); };
 function openNow() {
   if (screen !== 'now') nowFrom = screen;
-  const n = $('nowPlaying'), pic = el('cover huge'), info = el('info'), c = el('controls'), line = el('line');
-  c.dataset.row = 'controls';
+  const n = $('nowPlaying'), pic = el('cover huge'), info = el('info'), c = el('controls'), c2 = el('controls'), line = el('line');
+  c.dataset.row = 'controls'; c2.dataset.row = 'controls2';
   const control = (id, label, action) => { const x = focusable(el('btn', label), action); x.id = id; return x; };
   c.append(control('mPrev', 'Previous', () => skip(-1)), control('mPlay', '', toggleMusic), control('mNext', 'Next', () => skip(1)),
-    control('mRepeat', '', () => { repeat = !repeat; store.set('repeat', repeat); drawNow(); }), control('mAlbum', 'Album', () => { if (queue[at]) openAlbum(queue[at].album, queue[at].url); }));
+    control('mRepeat', '', () => { repeat = !repeat; store.set('repeat', repeat); drawNow(); }));
+  c2.append(control('mFavourite', '', () => { toggleFavourite(queue[at]); drawNow(); }), control('mPlaylist', 'Add to playlist', () => openPlaylists(queue[at])), control('mSleep', '', () => openSleep()), control('mAlbum', 'Album', () => { if (queue[at]) openAlbum(queue[at].album, queue[at].url); }));
   line.append(el(''));
-  info.append(el('count'), el('', '', 'h1'), el('meta'), line, el('times'), c);
+  info.append(el('count'), el('', '', 'h1'), el('meta'), line, el('times'), c, c2);
   const stage = el('stage');
   stage.append(pic, info);
   n.replaceChildren(stage);
@@ -205,6 +212,8 @@ function drawNow() {
   n.querySelector('h1').textContent = t.title;
   n.querySelector('.meta').textContent = [t.artist, t.album.title].filter(Boolean).join(' · ');
   $('mPlay').textContent = audio.paused ? '▶  Play' : '❚❚  Pause';
+  $('mFavourite').textContent = isFavourite(t) ? '✓  Favourite' : 'Add to favourites';
+  $('mSleep').textContent = sleepLabel();
   $('mRepeat').textContent = repeat ? 'Repeat on' : 'Repeat off';
   const pic = n.querySelector('.cover');
   if (pic.dataset.key !== t.album.key) {
@@ -213,8 +222,7 @@ function drawNow() {
     next.append(el('', t.album.title, 'b'));
     pic.replaceWith(next);
     paintCover(next, t.album);
-    coverOf(t.album).then((src) => { if (screen === 'now' && queue[at] && queue[at].album === t.album) $('backdrop').style.background = src ? `url("${src}") center / cover` : artOf(t.album); });
-    $('backdrop').classList.add('soft');
+    coverOf(t.album).then((src) => { if (screen === 'now' && queue[at] && queue[at].album === t.album) paintBackdrop(src ? `url("${src}") center / cover` : artOf(t.album), src, true); });
   }
   drawSongTime();
 }
@@ -239,9 +247,9 @@ function wake() {
   }, 60000);
 }
 audio.addEventListener('timeupdate', drawSongTime);
-audio.addEventListener('playing', () => { failures = 0; });
+audio.addEventListener('playing', () => { failures = 0; if (queue[at]) rememberSong(queue[at]); });
 ['play', 'pause', 'loadedmetadata'].forEach((e) => audio.addEventListener(e, drawNow));
-audio.addEventListener('ended', () => skip(1));
+audio.addEventListener('ended', () => (sleepAtEnd ? sleepNow() : skip(1)));
 audio.addEventListener('error', () => { if (audio.getAttribute('src') && ++failures <= 3) skip(1); else { stopMusic(); drawNow(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) audio.pause(); });
 ['keydown', 'mousemove', 'click'].forEach((e) => document.addEventListener(e, wake, true));

@@ -86,6 +86,8 @@ function parseDidl(didl) {
       size: +(pick(res[1], /\bsize="(\d+)"/) || 0),
       duration: seconds(pick(res[1], /\bduration="([^"]*)"/)),
       resolution: pick(res[1], /\bresolution="([^"]*)"/) || '',
+      added: +(pick(x, /<pv:addedTime>(\d+)/) || 0) || Math.floor(Date.parse(pick(x, /<dc:date>([^<]+)/)) / 1000) || 0,
+      changed: +(pick(x, /<pv:modificationTime>(\d+)/) || 0),
     };
   }).filter(Boolean);
   const songs = [...didl.matchAll(/<item [\s\S]*?<\/item>/g)].map(([x]) => {

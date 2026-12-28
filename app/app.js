@@ -1,11 +1,17 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const el = (cls, text, tag = 'div') => { const e = document.createElement(tag); e.className = cls; if (text != null) e.textContent = text; return e; };
+// These belong to one person. The first profile uses the plain names, as before there were profiles.
+const PERSONAL = ['progress', 'audio', 'audioFor', 'subtitles', 'subtitlesFor', 'subStyle', 'repeat', 'favourites', 'playlists', 'recentSongs'];
+let profileId = '';
+try { profileId = JSON.parse(localStorage.getItem('profile')) || ''; } catch (e) { /* first profile */ }
+const placeOf = (k) => (profileId && PERSONAL.includes(k) ? `p${profileId}:${k}` : k);
 const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage full */ } },
+  get(k, d) { try { return JSON.parse(localStorage.getItem(placeOf(k))) || d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(placeOf(k), JSON.stringify(v)); } catch (e) { /* storage full */ } },
 };
 const KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 461, ESC: 27, PLAY: 415, PAUSE: 19, STOP: 413, REW: 412, FF: 417 };
+let demo = false; // showing the sample films of window.DEMO (store version only)
 let lib = null, screen = 'home', focused = null, returnFocus = null, openItem = null;
 
 // ---------- Data ----------
@@ -34,7 +40,7 @@ async function loadArt() {
     for (const k of Object.keys(r.art || {})) art[k] = { data: r.art[k], at: Date.now() };
     store.set('art', art);
   } catch (e) { artError = e.message; }
-  if (screen === 'home') goHome(focused && focused.dataset.key);
+  if (screen === 'home') goHome(focused && focused.dataset.key, focusedRow());
 }
 const progress = () => store.get('progress', {});
 const resumeAt = (v) => { const p = progress()[v.key]; return p && !p.done ? p.t : 0; };
@@ -71,10 +77,31 @@ function continueWatching() {
 const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 360;
 const artOf = (v) => { const h = hue(v.show || v.title); return `radial-gradient(circle at 78% 18%, hsl(${(h + 45) % 360} 45% 38%), transparent 58%), linear-gradient(135deg, hsl(${h} 38% 25%), hsl(${(h + 25) % 360} 45% 10%))`; };
 const layered = (url, v) => (url ? `url("${encodeURI(url)}") center / cover, ` : '') + artOf(v);
-let backdropTimer = 0;
+let backdropTimer = 0, backdropKey = '';
+// Fades from one background to the next, once the new picture is ready to be drawn.
+function paintBackdrop(css, url, soft) {
+  clearTimeout(backdropTimer);
+  const key = css + (soft ? ' soft' : '');
+  if (key === backdropKey) return;
+  backdropKey = key;
+  let done = false;
+  const show = () => {
+    if (done || key !== backdropKey) return;
+    done = true;
+    const box = $('backdrop'), old = [...box.children], next = el('bg' + (soft ? ' soft' : ''));
+    next.style.background = css || '#08090c';
+    box.append(next);
+    next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 800, easing: 'ease-in-out' }).onfinish = () => old.forEach((o) => o.remove());
+  };
+  if (!url) return show();
+  const img = new Image();
+  img.src = url;
+  img.decode().then(show, show);
+  setTimeout(show, 2500); // a slow picture should not keep the old one up
+}
 function setBackdrop(v) { // wait until the focus settles, so fast scrolling does not load every image
   clearTimeout(backdropTimer);
-  backdropTimer = setTimeout(() => { $('backdrop').style.background = layered(artFor(v).backdrop, v); }, 200);
+  backdropTimer = setTimeout(() => { const url = artFor(v).backdrop; paintBackdrop(layered(url, v), url && encodeURI(url)); }, 420);
 }
 const mins = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${m} min`; };
 const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
@@ -102,6 +129,13 @@ function row(title, cards) {
   s.dataset.row = title || 'episodes';
   s.append(...cards);
   r.append(s);
+  // Arrows for the pointer; the remote's arrow keys do not need them.
+  const nudges = [-1, 1].map((dir) => { const n = el('nudge ' + (dir < 0 ? 'before' : 'after'), dir < 0 ? '‹' : '›'); n._nudge = () => glide(s, 'scrollLeft', s.scrollLeft + dir * 1300); return n; });
+  const update = () => { nudges[0].hidden = s.scrollLeft < 5; nudges[1].hidden = s.scrollLeft + s.clientWidth > s.scrollWidth - 5; };
+  s.addEventListener('scroll', update);
+  r.addEventListener('mouseenter', update);
+  nudges.forEach((n) => { n.hidden = true; });
+  r.append(...nudges);
   return r;
 }
 function metaLine(v) {
@@ -137,25 +171,36 @@ function drawHome() {
   const cont = continueWatching();
   const featured = lib.movies.find((m) => m.quality === '4K') || lib.movies[0] || lib.shows[0] || lib.clips[0];
   home.replaceChildren();
-  if (!featured) return showMessage('No videos found', 'The NAS answered, but its video library is empty.');
+  if (!featured) return showMessage('No videos found', 'The NAS answered, but its video library is empty.', load);
   const top = el('top');
   top.dataset.row = 'top';
-  top.append(button('Search', () => openSearch()), button('Music', () => openMusic()));
+  top.append(button('Search', () => openSearch()), button('Music', () => openMusic()), button(profiles().length > 1 ? profileName() : 'Profiles', () => openProfiles()));
+  if (demo) top.append(button('Leave demo', leaveDemo));
   home.append(top, hero(featured, [...playButtons(featured), button('Details', () => openDetail(featured))]));
   const caption = captionOf;
   const posters = [...lib.movies, ...lib.shows].some((v) => artFor(v).poster);
   if (cont.length) home.append(row('Continue Watching', cont.map((v) => card(v, caption(v), () => play(v)))));
+  const fresh = recentlyAdded();
+  if (fresh.length) home.append(row('Recently Added', fresh.map((v) => card(v, v.kind === 'show' ? `${v.episodes.length} episodes` : caption(v), () => openDetail(v), posters))));
   if (lib.movies.length) home.append(row('Movies', lib.movies.map((v) => card(v, caption(v), () => openDetail(v), posters))));
   if (lib.shows.length) home.append(row('TV Shows', lib.shows.map((v) => card(v, `${seasonsOf(v).length} seasons · ${v.episodes.length} episodes`, () => openDetail(v), posters))));
   if (lib.clips.length) home.append(row('Other Videos', lib.clips.map((v) => card(v, caption(v), () => play(v)))));
-  home.append(el('credit', posters ? 'This product uses the TMDB API but is not endorsed or certified by TMDB.' : artError ? `Posters are off: ${artError}.` : ''));
+  home.append(el('credit', demo ? window.DEMO.credit : posters ? 'This product uses the TMDB API but is not endorsed or certified by TMDB.' : artError ? `Posters are off: ${artError}.` : ''));
+  if (demo) home.append(el('notice', 'Demo with free sample films. Nothing here comes from your NAS.'));
   if (nasProblem) home.append(el('notice', 'Your NAS is busy or off. Showing the saved list.'));
   home._featured = featured;
+}
+// Newest first, by the day the NAS first saw the file, then by the file's own date.
+function recentlyAdded() {
+  const day = (v) => Math.floor((v.added || 0) / 86400);
+  const all = [...lib.movies, ...lib.shows.map((s) => { const e = s.episodes.reduce((a, b) => (day(b) > day(a) ? b : a)); return { s, added: e.added, changed: e.changed }; })].filter((v) => v.added);
+  if (all.length < 5) return []; // a short list needs no second copy
+  return all.sort((a, b) => day(b) - day(a) || (b.changed || 0) - (a.changed || 0)).slice(0, 6).map((v) => v.s || v);
 }
 function drawDetail(v, season) {
   const d = $('detail');
   d.replaceChildren(hero(v, playButtons(v)));
-  d.scrollTop = 0;
+  glide(d, 'scrollTop', 0, true);
   if (v.kind !== 'show') return;
   const tabs = el('seasons'), holder = el('');
   tabs.dataset.row = 'seasons';
@@ -181,7 +226,6 @@ function showScreen(name) {
   $('music').hidden = name !== 'music';
   $('album').hidden = name !== 'album';
   $('nowPlaying').hidden = name !== 'now';
-  $('backdrop').classList.toggle('soft', name === 'now');
   $('player').hidden = name !== 'player';
 }
 function openDetail(v) {
@@ -222,9 +266,8 @@ function openSearch(key) {
   s.replaceChildren(el('query'), line('keys', [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter)),
     line('keys', [...[...'0123456789'].map(letter), ['Space', () => type(' ')], ['Delete', () => type(null)], ['Clear', () => { query = ''; drawResults(); }]]), el(''));
   s.lastChild.id = 'results';
-  s.scrollTop = 0;
-  clearTimeout(backdropTimer);
-  $('backdrop').style.background = '';
+  glide(s, 'scrollTop', 0, true);
+  paintBackdrop('');
   showScreen('search');
   drawResults();
   focus([...s.querySelectorAll('.card, .tile')].find((c) => key && c.dataset.key === key) || s.querySelector('.f'));
@@ -250,35 +293,77 @@ function goHome(key, target = '[data-row="hero"] .f') {
   if (freshLib) { lib = freshLib; freshLib = null; } // swapped only here, never while something is open or playing
   drawHome();
   showScreen('home');
-  if (lib) focus([...$('home').querySelectorAll('.card')].find((c) => c.dataset.key === key) || $('home').querySelector(target) || $('home').querySelector('.f'));
+  const same = [...$('home').querySelectorAll('.card')].filter((c) => c.dataset.key === key); // a title can be in several rows
+  if (lib) focus(same.find((c) => c.closest('[data-row]').dataset.row === homeRow) || same[0] || $('home').querySelector(target) || $('home').querySelector('.f'));
 }
 function showMessage(title, detail, retry) {
   const m = $('message');
   m.replaceChildren(el('', title, 'h1'));
   if (detail) m.append(el('', detail, 'p'));
-  if (retry) { const b = el('buttons'); b.dataset.row = 'message'; b.append(button('Try again', retry)); m.append(b); focus(b.firstChild); }
+  if (retry) { const b = el('buttons'); b.dataset.row = 'message'; b.append(button('Try again', retry)); if (window.DEMO) b.append(button('Try the demo', startDemo)); m.append(b); focus(b.firstChild); }
+}
+
+// ---------- Smooth scrolling ----------
+// The box jumps to its new place, and its visible parts are moved back and glide in like a soft spring.
+// That movement runs on the graphics chip; scrolling step by step made the TV drop frames.
+// A new key press starts from the current place and speed, so holding an arrow key is one long movement.
+const glides = new Map();
+const GLIDE_PULL = 10, GLIDE_MS = 900;
+function glidePlace(g, s) { // where the spring is after s seconds, as distance from the target, and its speed
+  const c = g.speed + GLIDE_PULL * g.off, fade = Math.exp(-GLIDE_PULL * s);
+  return { off: (g.off + c * s) * fade, speed: (g.speed - GLIDE_PULL * c * s) * fade };
+}
+function glide(node, side, to, atOnce) {
+  const down = side === 'scrollTop';
+  to = Math.round(Math.max(0, Math.min(to, down ? node.scrollHeight - node.clientHeight : node.scrollWidth - node.clientWidth)));
+  if (!CSS.supports('translate', '1px')) return node.scrollTo({ [down ? 'top' : 'left']: to, behavior: atOnce ? 'auto' : 'smooth' }); // older TVs
+  const old = glides.get(node), from = node[side];
+  if (old && !atOnce && old.to === to) return;
+  const now = old ? glidePlace(old, (old.moves[0].currentTime || 0) / 1000) : { off: 0, speed: 0 };
+  if (old) { glides.delete(node); old.moves.forEach((m) => m.cancel()); }
+  node[side] = to;
+  const g = { to, off: from + now.off - to, speed: now.speed, moves: [] };
+  if (atOnce || Math.abs(g.off) < 1) return;
+  const steps = [...Array(46).keys()].map((i) => { const p = i === 45 ? 0 : (-glidePlace(g, (i / 45) * (GLIDE_MS / 1000)).off).toFixed(2); return down ? `0 ${p}px` : `${p}px 0`; });
+  const size = down ? 1080 : 1920, low = Math.min(to, to + g.off) - 200, high = Math.max(to, to + g.off) + size + 200;
+  for (const c of node.children) {
+    const a = down ? c.offsetTop : c.offsetLeft, b = a + (down ? c.offsetHeight : c.offsetWidth);
+    if (b > low && a < high) g.moves.push(c.animate({ translate: steps }, { duration: GLIDE_MS }));
+  }
+  if (!g.moves.length) return;
+  g.moves.forEach((m) => { m.startTime = document.timeline.currentTime; }); // no wait before the first frame
+  glides.set(node, g);
+  g.moves[0].onfinish = () => { if (glides.get(node) === g) glides.delete(node); };
 }
 
 // ---------- Focus ----------
+let homeRow = '';
 function focus(node, fromPointer) {
   if (!node || node === focused) return;
+  if (menuOpen() && !$('menu').contains(node)) { menuReturn = node; return; } // the screen behind a menu was redrawn
+  const before = focused;
   if (focused) focused.classList.remove('on');
   focused = node;
   node.classList.add('on');
   const strip = node.closest('[data-row]');
   if (strip) strip._last = node;
   if (node._onfocus) node._onfocus();
+  if (menuOpen()) return fromPointer ? undefined : node.scrollIntoView({ block: 'nearest' });
+  if (screen === 'home' && strip) homeRow = strip.dataset.row;
   if (screen === 'home' && lib) setBackdrop(node._item || $('home')._featured);
   if (screen === 'player') return fromPointer ? undefined : node.scrollIntoView({ block: 'nearest' });
   if (fromPointer) return; // do not move things under the pointer
-  if (strip && strip.classList.contains('strip')) strip.scrollLeft = node.offsetLeft - strip.offsetLeft - 96;
   const page = node.closest('.screen');
+  const atOnce = !before || !before.isConnected || before.closest('.screen') !== page; // a new screen opens in place
+  if (strip && strip.classList.contains('strip')) glide(strip, 'scrollLeft', node.offsetLeft - strip.offsetLeft - 96, atOnce);
   if (page && strip) {
-    const r = strip.getBoundingClientRect();
-    page.scrollTop = ['hero', 'top', 'keys', 'musictop', 'albumtop'].includes(strip.dataset.row) ? 0 : page.scrollTop + r.top - (1080 - r.height) / 2;
+    let y = 0; // measured without any movement that is still running
+    for (let n = strip; n && n !== page; n = n.offsetParent) y += n.offsetTop;
+    glide(page, 'scrollTop', ['hero', 'top', 'keys', 'musictop', 'albumtop'].includes(strip.dataset.row) ? 0 : y - (1080 - strip.offsetHeight) / 2, atOnce);
   }
 }
 function layer() {
+  if (menuOpen()) return $('menu');
   if (screen === 'player') return $('tracks');
   return $('message').querySelector('.f') ? $('message') : $(screen === 'now' ? 'nowPlaying' : screen);
 }
@@ -306,6 +391,7 @@ function play(v, at) {
   $('tracks').hidden = true; stylesOpen = false; $('playError').hidden = true; $('spinner').hidden = false;
   $('osdTitle').textContent = v.kind === 'episode' ? `${v.show} · ${epCode(v)} · ${v.title}` : v.title;
   showScreen('player');
+  if (!menuOpen()) focused = null;
   audioPending = true;
   video.src = v.url;
   loadSubtitleTracks(v);
@@ -334,17 +420,28 @@ function stopPlayer() {
   } else if (beforePlayer === 'search') openSearch(playerFocusKey);
   else goHome(playerFocusKey);
 }
+// Buttons for the pointer. With the arrow keys, Up reaches them.
+const playbar = $('playbar'), onBar = () => screen === 'player' && !!focused && playbar.contains(focused);
+for (const [id, label, action] of [['pBack', '−10 s', () => seek(-10)], ['pPlay', '', () => toggle()], ['pForward', '+10 s', () => seek(10)], ['pStart', 'Start over', () => { clearTimeout(seekTimer); seekTarget = null; video.currentTime = 0; showOsd(); }], ['pStop', 'Stop', () => stopPlayer()], ['pSleep', 'Sleep timer', () => openSleep()], ['pTracks', 'Audio & subtitles', () => openTracks()]]) {
+  const b = button(label, action);
+  b.id = id;
+  playbar.append(b);
+}
+function leaveBar() { if (onBar()) { focused.classList.remove('on'); focused = null; } }
 function showOsd() {
   $('osd').classList.remove('off'); $('subs').classList.add('up');
   clearTimeout(osdTimer);
-  osdTimer = setTimeout(() => { if (!video.paused) { $('osd').classList.add('off'); $('subs').classList.remove('up'); } }, 4000);
+  osdTimer = setTimeout(() => { if (!video.paused) { $('osd').classList.add('off'); $('subs').classList.remove('up'); leaveBar(); } }, 4000);
 }
 function drawTime() {
   const d = video.duration || (playing && playing.duration) || 0, t = seekTarget == null ? video.currentTime : seekTarget;
   $('fill').style.width = d ? (t / d) * 100 + '%' : 0;
   $('now').textContent = clock(t);
   $('left').textContent = d ? '-' + clock(d - t) : '';
-  $('hint').textContent = video.paused ? 'Paused' : audioCount() || subs.tracks.length ? '▼ Audio & subtitles' : '';
+  $('hint').textContent = video.paused ? 'Paused' : audioCount() || subs.tracks.length ? '▲ Controls   ▼ Audio & subtitles' : '▲ Controls';
+  $('pPlay').textContent = video.paused ? '▶  Play' : '❚❚  Pause';
+  $('pSleep').textContent = sleepLabel();
+  $('pTracks').hidden = !(audioCount() || subs.tracks.length);
 }
 // Collect quick presses into one seek, so the NAS is not asked for every step.
 function seek(delta) {
@@ -456,6 +553,7 @@ async function loadSubtitleTracks(v) {
   movieHdr = !!v.hdr;
   applyStyle();
   setSubtitle(null);
+  if (v.demoLines) { subs.tracks = [{ id: 1, language: 'en', name: '' }]; setSubtitle(subs.tracks[0]); return; }
   if (!/matroska/.test(v.mime)) return;
   try {
     const r = await callService('subtitleTracks', { url: v.url });
@@ -481,7 +579,7 @@ async function fetchSubtitles(from, to) {
   const s = subs;
   s.busy = true;
   try {
-    const r = await callService('subtitles', { url: playing.url, track: s.on.id, from, to });
+    const r = playing.demoLines ? { returnValue: true, lines: playing.demoLines } : await callService('subtitles', { url: playing.url, track: s.on.id, from, to });
     if (s !== subs) return;
     if (!r.returnValue) throw new Error(r.errorText);
     const have = new Set(s.lines.map((l) => l.id));
@@ -542,6 +640,7 @@ video.addEventListener('ended', () => {
   if (!playing) return;
   if (playing.incomplete) return playFailed(); // the player jumps to the end when the data runs out
   saveProgress(playing, video.duration, video.duration);
+  if (sleepAtEnd) return sleepNow();
   const n = playing.kind === 'episode' && nextEpisode(playing);
   if (n) play(n); else stopPlayer();
 });
@@ -555,27 +654,46 @@ function playFailed() {
   if (!playing) return;
   clearTimeout(loadTimer);
   $('spinner').hidden = true;
-  $('playError').replaceChildren(el('', "This video can't be played", 'h1'), el('', playing.incomplete ? 'The file on the NAS is incomplete. Copy it to the NAS again.' : onTv ? 'The format may not be supported, or the NAS stopped responding.' : 'This PC browser probably lacks the video format (HEVC). Try this one on the TV.', 'p'), el('', 'Press Back to return', 'p'));
+  $('playError').replaceChildren(el('', "This video can't be played", 'h1'), el('', playing.incomplete ? 'The file on the NAS is incomplete. Copy it to the NAS again.' : onTv ? 'The format may not be supported, or the NAS stopped responding.' : 'This PC browser probably lacks the video format (HEVC). Try this one on the TV.', 'p'), button('Go back', stopPlayer));
   $('playError').hidden = false;
+  focus($('playError').querySelector('.f'), true);
 }
 
 // ---------- Input ----------
 function back() {
+  if (menuOpen()) return closeMenu();
+  if (onBar() && $('tracks').hidden && $('playError').hidden) return leaveBar();
   if (screen === 'player') return $('tracks').hidden ? stopPlayer() : stylesOpen ? openTracks() : closeTracks();
   if (screen === 'detail') return detailFrom === 'search' ? openSearch(returnFocus) : goHome(returnFocus);
   if (screen === 'search') return goHome(null, '.top .f');
-  if (screen === 'music') return goHome(null, '.top .f:last-child');
+  if (screen === 'music') return goHome(null, '.top .f:nth-child(2)');
   if (screen === 'album') return albumFrom === 'search' ? openSearch(album.key) : openMusic(album.key);
   if (screen === 'now') return nowFrom === 'album' ? openAlbum(album, queue[at] && queue[at].url) : nowFrom === 'search' ? openSearch() : openMusic();
-  if (window.webOSSystem && webOSSystem.platformBack) webOSSystem.platformBack();
+  const system = window.webOSSystem || window.PalmSystem;
+  if (system && system.platformBack) system.platformBack();
   else window.close();
 }
 document.addEventListener('keydown', (e) => {
+  document.body.classList.remove('pointer');
   const k = e.keyCode, arrow = k >= 37 && k <= 40;
   if (arrow || k === KEY.OK || k === KEY.BACK) e.preventDefault();
   if (k === KEY.BACK || k === KEY.ESC) return back();
+  if (menuOpen()) {
+    if (arrow) return move(k);
+    if (k === KEY.OK) return !e.repeat && focused && focused.isConnected ? focused._go() : undefined;
+    return typeInMenu(k);
+  }
   if (screen === 'player' && $('tracks').hidden) {
-    if (!$('playError').hidden) return;
+    if (!$('playError').hidden) return k === KEY.OK ? stopPlayer() : undefined;
+    if (onBar()) {
+      if (k === KEY.LEFT || k === KEY.RIGHT) {
+        const next = k === KEY.LEFT ? focused.previousElementSibling : focused.nextElementSibling;
+        showOsd();
+        return next && !next.hidden ? focus(next, true) : undefined;
+      }
+      if (k === KEY.OK) return e.repeat ? undefined : focused._go();
+      if (k === KEY.UP || k === KEY.DOWN) return leaveBar();
+    }
     if (k === KEY.OK) return toggle();
     if (k === KEY.PLAY) return start();
     if (k === KEY.PAUSE) return video.pause();
@@ -583,7 +701,7 @@ document.addEventListener('keydown', (e) => {
     if (k === KEY.LEFT || k === KEY.REW) return seek(k === KEY.LEFT ? -10 : -60);
     if (k === KEY.RIGHT || k === KEY.FF) return seek(k === KEY.RIGHT ? 10 : 60);
     if (k === KEY.DOWN) return openTracks();
-    if (k === KEY.UP) return showOsd();
+    if (k === KEY.UP) { showOsd(); return focus($('pPlay'), true); }
     return;
   }
   if (screen !== 'player' && musicKey(k)) return;
@@ -595,27 +713,49 @@ document.addEventListener('keydown', (e) => {
   if (k === KEY.OK && !e.repeat && focused && focused.isConnected) focused._go();
 });
 document.addEventListener('mousemove', (e) => {
+  document.body.classList.add('pointer');
   if (screen === 'player') showOsd();
   const f = e.target.closest && e.target.closest('.f');
-  if (f) focus(f, true);
+  if (f) focus(f, true); else leaveBar();
 });
 document.addEventListener('click', (e) => {
-  const f = e.target.closest('.f');
-  if (f) { focus(f, true); f._go(); } else if (screen === 'player' && $('playError').hidden) toggle();
+  const f = e.target.closest('.f'), n = e.target.closest('.nudge'), t = e.target.closest('#track');
+  if (f) { focus(f, true); f._go(); } else if (menuOpen()) { if (!e.target.closest('.panel')) closeMenu(); } else if (n) n._nudge();
+  else if (screen !== 'player' || !$('playError').hidden) return;
+  else if (!$('tracks').hidden) closeTracks();
+  else if (t) { const r = t.getBoundingClientRect(); if (video.duration) seek(((e.clientX - r.left) / r.width) * video.duration - (seekTarget == null ? video.currentTime : seekTarget)); }
+  else toggle();
 });
-document.addEventListener('wheel', (e) => { if (screen !== 'player') layer().scrollTop += e.deltaY; });
+document.addEventListener('wheel', (e) => { if (screen !== 'player' && !menuOpen()) glide(layer(), 'scrollTop', layer().scrollTop + e.deltaY); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing) { saveProgress(playing, video.currentTime, video.duration); video.pause(); } });
 
 // ---------- Start ----------
 // The last list is kept on the TV, so the home screen opens even when the NAS is busy.
 let freshLib = null, nasProblem = false, refreshing = false, refreshedAt = 0, retryTimer = 0;
+function startDemo() {
+  demo = true;
+  clearTimeout(retryTimer);
+  freshLib = null; nasProblem = false;
+  lib = window.DEMO.lib; music = window.DEMO.music;
+  $('message').replaceChildren();
+  goHome();
+}
+function leaveDemo() {
+  stopMusic();
+  demo = false; lib = null; queue = [];
+  music = store.get('music', null);
+  $('home').replaceChildren();
+  paintBackdrop('');
+  load();
+}
 async function refreshLibrary() {
-  if (refreshing) return;
+  if (refreshing || demo) return;
   refreshing = true;
   clearTimeout(retryTimer);
   try {
     const r = await callService('library', { location: store.get('location', undefined) });
     if (!r.returnValue) throw new Error(r.errorText || 'Unknown error');
+    if (demo) { refreshing = false; return; }
     const next = { movies: r.movies, shows: r.shows, clips: r.clips };
     // Right after a restart the NAS can report an empty library; do not lose the saved one.
     if (lib && !next.movies.length && !next.shows.length && !next.clips.length) throw new Error('The NAS reports no videos');
@@ -630,6 +770,7 @@ async function refreshLibrary() {
     loadArt();
     loadMusic();
   } catch (e) {
+    if (demo) { refreshing = false; return; }
     if (!lib) showMessage("Can't reach your NAS", `${e.message}. Check that it is on and on the same network as the TV.`, load);
     else {
       retryTimer = setTimeout(refreshLibrary, 30000);
@@ -638,11 +779,10 @@ async function refreshLibrary() {
   }
   refreshing = false;
 }
-const focusedRow = () => { const r = focused && focused.isConnected && focused.closest('[data-row]'); return r && r.dataset.row === 'top' ? (focused.nextElementSibling ? '.top .f' : '.top .f:last-child') : undefined; };
+const focusedRow = () => { const r = focused && focused.isConnected && focused.closest('[data-row]'); return r && r.dataset.row === 'top' ? `.top .f:nth-child(${[...r.children].indexOf(focused) + 1})` : undefined; };
 function load() {
   const saved = store.get('library', null);
   if (saved && !lib) { lib = saved; goHome(); } else if (!lib) showMessage('Home Cinema', 'Connecting to your NAS…');
   refreshLibrary();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && lib && Date.now() - refreshedAt > 300000) refreshLibrary(); });
-load();

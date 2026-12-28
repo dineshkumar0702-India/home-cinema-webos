@@ -37,6 +37,13 @@ test('groups, orders, flags incomplete files and hides samples', () => {
   assert.equal(lib.clips.length, 1);
 });
 
+test('reads when a file was added, or uses its date', () => {
+  const item = (extra) => parseDidl(`<item id="1"><dc:title>A</dc:title>${extra}<res protocolInfo="http-get:*:video/mp4:*">http://n/a.mp4</res></item>`).items[0].added;
+  assert.equal(item('<dc:date>2020-01-01</dc:date><pv:addedTime>1700000000</pv:addedTime>'), 1700000000);
+  assert.equal(item('<dc:date>2020-01-01</dc:date>'), 1577836800);
+  assert.equal(item(''), 0);
+});
+
 test('reads DIDL and ignores thumbnail resources', () => {
   const { items } = parseDidl('<item id="1"><dc:title>A &amp; B</dc:title><res protocolInfo="http-get:*:image/jpeg:*">http://n/a.jpg</res><res duration="1:02:03" size="9" resolution="1920x1080" protocolInfo="http-get:*:video/mp4:*" >http://n/a.mp4</res></item>');
   assert.deepEqual([items[0].title, items[0].url, items[0].mime, items[0].duration], ['A & B', 'http://n/a.mp4', 'video/mp4', 3723]);

@@ -8,7 +8,9 @@ A Netflix / Apple TV style app that plays the movies, shows and music on your ow
 - Continue watching, search, and next episode
 - Audio track and subtitle selection, remembered for each movie or show
 - Subtitle styles and sizes, with extra dimming in HDR movies
-- Music with album covers, shuffle and repeat
+- Music with album covers, shuffle, favourites and playlists
+- Profiles, so everyone at home has their own watch history and settings
+- Sleep timer
 
 The app comes without any movies or music. Use it with files you have the right to play.
 
@@ -82,7 +84,7 @@ Many MKV and 4K files do not play in a computer browser. That is normal; the TV 
 
     npm run package
 
-This creates `dist/com.homecinema.nas_1.0.1_all.ipk`.
+This creates `dist/com.homecinema.nas_1.1.1_all.ipk`.
 
 ## Step 6: Prepare the TV
 
@@ -98,7 +100,7 @@ Run these one at a time. Replace `TV_IP` and `PASSPHRASE` with your own values:
 
     npx ares-setup-device --add mytv -i "host=TV_IP" -i "port=9922" -i "username=prisoner"
     npx ares-novacom --device mytv --getkey --passphrase PASSPHRASE
-    npx ares-install --device mytv dist/com.homecinema.nas_1.0.1_all.ipk
+    npx ares-install --device mytv dist/com.homecinema.nas_1.1.1_all.ipk
     npx ares-launch --device mytv com.homecinema.nas
 
 Home Cinema opens on the TV and stays in its list of apps. You can now turn Key Server off.
@@ -114,11 +116,25 @@ The TV **removes the app when the Developer Mode session runs out**. Open the De
 | Search or open Music | Press **Up** from the Play button on the home screen |
 | Find an episode | Search for its name, or for example `s2e4` |
 | Change audio or subtitles | Press **Down** while a video plays |
+| Pause, skip, start over, or set the sleep timer | Press **Up** while a video plays |
+| Add a person | Choose **Profiles** at the top of the home screen |
+| Save a song | On the Now playing screen, choose **Add to favourites** or **Add to playlist** |
 | Change subtitle look and size | Press **Down**, then choose **Style** |
 
 Files are recognised by name. Names like `Movie Name 2010.mkv` and `Show Name S01E02.mkv` work best.
 
 Albums are grouped by the language in their genre tag; the rest are under More Music. Files that look like voice or call recordings are left out on purpose.
+
+## Backing up
+
+If the TV removes the app, your watch history, languages, favourites, playlists, profiles and settings go with it.
+To save them on your computer (needs Node.js 22 or newer):
+
+    npm run backup -- mytv
+
+This opens Home Cinema on the TV and saves a file in the `backups` folder. To put the newest one back after installing again:
+
+    npm run restore -- mytv
 
 ## Updating
 
