@@ -11,6 +11,10 @@ A Netflix / Apple TV style app that plays the movies, shows and music on your ow
 - Music with album covers, shuffle, favourites and playlists
 - Profiles, so everyone at home has their own watch history and settings
 - Sleep timer
+- Cast, ratings and collections, and browsing by language or genre
+- Kids mode with a PIN
+- Your phone as a remote
+- Menus in English, Hindi, Kannada and Telugu
 
 The app comes without any movies or music. Use it with files you have the right to play.
 
@@ -68,7 +72,7 @@ Without this step the app works, but shows titles instead of posters.
 
 > **Keep your key private.** Git ignores this file, so it is not uploaded with your code. The key **is** stored inside the `.ipk` file you build in step 5, so do not share that file.
 
-Movie and show titles are sent to TMDB to find posters. Music names are never sent anywhere.
+Movie and show titles are sent to TMDB to find posters, cast and ratings. So is a name you type under **Change the poster**. Music names are never sent anywhere.
 
 ## Step 4: Try it on your computer
 
@@ -84,7 +88,7 @@ Many MKV and 4K files do not play in a computer browser. That is normal; the TV 
 
     npm run package
 
-This creates `dist/com.homecinema.nas_1.1.1_all.ipk`.
+This creates `dist/com.homecinema.nas_1.2.0_all.ipk`.
 
 ## Step 6: Prepare the TV
 
@@ -100,7 +104,7 @@ Run these one at a time. Replace `TV_IP` and `PASSPHRASE` with your own values:
 
     npx ares-setup-device --add mytv -i "host=TV_IP" -i "port=9922" -i "username=prisoner"
     npx ares-novacom --device mytv --getkey --passphrase PASSPHRASE
-    npx ares-install --device mytv dist/com.homecinema.nas_1.1.1_all.ipk
+    npx ares-install --device mytv dist/com.homecinema.nas_1.2.0_all.ipk
     npx ares-launch --device mytv com.homecinema.nas
 
 Home Cinema opens on the TV and stays in its list of apps. You can now turn Key Server off.
@@ -117,13 +121,34 @@ The TV **removes the app when the Developer Mode session runs out**. Open the De
 | Find an episode | Search for its name, or for example `s2e4` |
 | Change audio or subtitles | Press **Down** while a video plays |
 | Pause, skip, start over, or set the sleep timer | Press **Up** while a video plays |
+| Fix subtitles that come too early or late | Press **Down**, then choose **Timing** |
+| Mark as watched, change a wrong poster, or tidy Continue Watching | Open the movie or show, then choose **More** |
+| Browse by language, genre or collection | Choose **Browse** at the top of the home screen |
 | Add a person | Choose **Profiles** at the top of the home screen |
 | Save a song | On the Now playing screen, choose **Add to favourites** or **Add to playlist** |
+| See songs by singer | Open **Music**, then choose **Singers** |
+| Correct an album's name | Open the album, then choose **Rename**. Your files are not changed |
+| Change the menu language, or use kids mode | Choose **Settings** at the top of the home screen |
 | Change subtitle look and size | Press **Down**, then choose **Style** |
 
 Files are recognised by name. Names like `Movie Name 2010.mkv` and `Show Name S01E02.mkv` work best.
 
 Albums are grouped by the language in their genre tag; the rest are under More Music. Files that look like voice or call recordings are left out on purpose.
+
+Lyrics appear on the Now playing screen when they are stored inside the song file (ID3 lyrics in MP3 files).
+
+### Kids mode
+
+Choose **Settings > Kids mode**, pick a 4-digit PIN, tick what they can watch, and turn it on. Only those titles are shown, and leaving needs the PIN. It limits this app only, not the rest of the TV.
+
+Forgot the PIN? On your computer, run `npm run kids-off -- mytv`.
+
+### Phone remote
+
+1. On the TV, choose **Settings > Phone remote > Turn on**.
+2. On a phone on the same Wi-Fi, open the address shown on the TV and type the 6-digit code.
+
+It works while Home Cinema is open. It is off until you turn it on, and **Turn off and forget all phones** disconnects everyone. The connection stays inside your home network but is not encrypted, so use it only on Wi-Fi you trust.
 
 ## Backing up
 

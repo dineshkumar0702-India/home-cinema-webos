@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const el = (cls, text, tag = 'div') => { const e = document.createElement(tag); e.className = cls; if (text != null) e.textContent = text; return e; };
 // These belong to one person. The first profile uses the plain names, as before there were profiles.
-const PERSONAL = ['progress', 'audio', 'audioFor', 'subtitles', 'subtitlesFor', 'subStyle', 'repeat', 'favourites', 'playlists', 'recentSongs'];
+const PERSONAL = ['progress', 'audio', 'audioFor', 'subtitles', 'subtitlesFor', 'subStyle', 'repeat', 'favourites', 'playlists', 'recentSongs', 'dismissed', 'subShifts'];
 let profileId = '';
 try { profileId = JSON.parse(localStorage.getItem('profile')) || ''; } catch (e) { /* first profile */ }
 const placeOf = (k) => (profileId && PERSONAL.includes(k) ? `p${profileId}:${k}` : k);
@@ -12,7 +12,7 @@ const store = {
 };
 const KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 461, ESC: 27, PLAY: 415, PAUSE: 19, STOP: 413, REW: 412, FF: 417 };
 let demo = false; // showing the sample films of window.DEMO (store version only)
-let lib = null, screen = 'home', focused = null, returnFocus = null, openItem = null;
+let lib = null, allLib = null, screen = 'home', focused = null, returnFocus = null, openItem = null;
 
 // ---------- Data ----------
 const onTv = !!window.PalmServiceBridge;
@@ -29,10 +29,11 @@ function callService(method, payload) {
 // Artwork is remembered; titles TMDB did not know are tried again after a week.
 let art = store.get('art', {}), artError = '';
 const showOf = (v) => (v.kind === 'episode' ? lib.shows.find((s) => s.episodes.includes(v)) : v);
-const artFor = (v) => (art[(showOf(v) || v).key] || {}).data || {};
-async function loadArt() {
-  const items = [...lib.movies, ...lib.shows].filter((v) => { const a = art[v.key]; return !a || (!a.data && Date.now() - a.at > 6048e5); })
-    .map((v) => ({ key: v.key, kind: v.kind, title: v.title, year: v.year, duration: v.duration, episodes: v.episodes && v.episodes.map((e) => ({ season: e.season })) }));
+const artFor = (v) => v.art || (art[(showOf(v) || v).key] || {}).data || {};
+const artItem = (v) => ({ key: v.key, kind: v.kind, title: v.title, year: v.year, duration: v.duration, tmdb: store.get('matches', {})[v.key], episodes: v.episodes && v.episodes.map((e) => ({ season: e.season })) });
+async function loadArt(tries = 3) {
+  // Entries without an id come from versions before cast and ratings.
+  const items = [...allLib.movies, ...allLib.shows].filter((v) => { const a = art[v.key]; return !a || (a.data ? !a.data.id : Date.now() - a.at > 6048e5); }).map(artItem);
   if (!items.length) return;
   try {
     const r = await callService('artwork', { items });
@@ -40,6 +41,9 @@ async function loadArt() {
     for (const k of Object.keys(r.art || {})) art[k] = { data: r.art[k], at: Date.now() };
     store.set('art', art);
   } catch (e) { artError = e.message; }
+  // A dropped connection can leave some titles out. Ask for those again, unless the key is the problem.
+  if (tries > 1 && artError && !/key/i.test(artError)) setTimeout(() => loadArt(tries - 1), 10000);
+  while (glides.size) await new Promise((ok) => setTimeout(ok, 200)); // do not redraw in the middle of a movement
   if (screen === 'home') goHome(focused && focused.dataset.key, focusedRow());
 }
 const progress = () => store.get('progress', {});
@@ -70,7 +74,8 @@ function continueWatching() {
     const v = upNext(s);
     if (seen.length && !(p[v.key] && p[v.key].done)) out.push({ v, at: Math.max(...seen.map(at)) });
   }
-  return out.sort((a, b) => b.at - a.at).map((x) => x.v);
+  const gone = store.get('dismissed', {}); // removed by hand, until it is watched again
+  return out.filter((x) => !(gone[showOf(x.v).key] >= x.at)).sort((a, b) => b.at - a.at).map((x) => x.v);
 }
 
 // ---------- Drawing ----------
@@ -103,7 +108,7 @@ function setBackdrop(v) { // wait until the focus settles, so fast scrolling doe
   clearTimeout(backdropTimer);
   backdropTimer = setTimeout(() => { const url = artFor(v).backdrop; paintBackdrop(layered(url, v), url && encodeURI(url)); }, 420);
 }
-const mins = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${m} min`; };
+const mins = (s) => { const m = Math.round(s / 60); return _(m >= 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${m} min`); };
 const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 const epCode = (v) => `S${v.season} E${v.episode}`;
 const seasonsOf = (s) => [...new Set(s.episodes.map((e) => e.season))];
@@ -113,19 +118,19 @@ function card(v, caption, action, portrait) {
   const c = el('card' + (portrait ? ' portrait' : '')), a = el('art'), info = artFor(v);
   const picture = portrait ? info.poster : (v.kind === 'episode' && info.stills && info.stills[`${v.season}x${v.episode}`]) || info.backdrop;
   a.style.background = (picture && !portrait ? 'linear-gradient(transparent 35%, #000c), ' : '') + layered(picture, v);
-  if (portrait && picture) caption = v.title; // the poster already shows the title
-  else a.append(el('', v.title, 'b'));
+  caption = portrait && picture ? v.title : _(caption); // the poster already shows the title
+  if (!(portrait && picture)) a.append(el('', v.title, 'b'));
   if (v.quality && v.quality !== 'SD' && !(portrait && picture && v.quality !== '4K')) a.append(el('tag', v.quality + (v.hdr ? ' HDR' : '')));
   const p = progress()[v.key];
   if (p) { const b = el('bar'), i = el('', null, 'i'); i.style.width = (p.done ? 100 : (p.t / p.d) * 100) + '%'; b.append(i); a.append(b); }
-  c.append(a, el('cap' + (v.incomplete ? ' warn' : ''), v.incomplete ? '⚠ Incomplete file' : caption));
+  c.append(a, el('cap' + (v.incomplete ? ' warn' : ''), v.incomplete ? _('⚠ Incomplete file') : caption));
   c.dataset.key = v.key;
   c._item = v;
   return focusable(c, action);
 }
 function row(title, cards) {
   const r = el('row'), s = el('strip');
-  if (title) r.append(el('', title, 'h2'));
+  if (title) r.append(el('', _(title), 'h2'));
   s.dataset.row = title || 'episodes';
   s.append(...cards);
   r.append(s);
@@ -140,14 +145,17 @@ function row(title, cards) {
 }
 function metaLine(v) {
   const m = el('meta');
-  if (v.kind === 'show') m.append(el('', `${seasonsOf(v).length} seasons`, 'span'), el('', `${v.episodes.length} episodes`, 'span'));
+  if (v.kind === 'show') m.append(el('', _(`${seasonsOf(v).length} seasons`), 'span'), el('', _(`${v.episodes.length} episodes`), 'span'));
   else {
     if (v.year) m.append(el('', v.year, 'span'));
     if (v.duration) m.append(el('', mins(v.duration), 'span'));
     if (v.quality) m.append(el('tag', v.quality, 'span'));
     if (v.hdr) m.append(el('tag', 'HDR', 'span'));
-    if (v.incomplete) m.append(el('warn', '⚠ This file is incomplete on the NAS', 'span'));
+    if (v.incomplete) m.append(el('warn', _('⚠ This file is incomplete on the NAS'), 'span'));
   }
+  const info = artFor(v);
+  if (info.rating) m.append(el('', `★ ${info.rating}`, 'span'));
+  if (info.genres && info.genres.length) m.append(el('', info.genres.slice(0, 3).map(genreName).join(', '), 'span'));
   return m;
 }
 function hero(v, buttons) {
@@ -159,7 +167,7 @@ function hero(v, buttons) {
   h.append(b);
   return h;
 }
-const button = (label, action) => focusable(el('btn', label), action);
+const button = (label, action, id) => { const b = focusable(el('btn', _(label)), action); if (id) b.dataset.go = id; return b; };
 
 function playButtons(v) {
   if (v.kind === 'show') { const e = upNext(v); return [button(`▶  ${resumeAt(e) ? 'Resume' : 'Play'} ${epCode(e)}`, () => play(e))]; }
@@ -171,10 +179,16 @@ function drawHome() {
   const cont = continueWatching();
   const featured = lib.movies.find((m) => m.quality === '4K') || lib.movies[0] || lib.shows[0] || lib.clips[0];
   home.replaceChildren();
+  if (!featured && kids.on) return showMessage('Nothing here yet', 'None of the allowed movies are on the NAS now.', leaveKids, 'Leave kids mode');
   if (!featured) return showMessage('No videos found', 'The NAS answered, but its video library is empty.', load);
   const top = el('top');
   top.dataset.row = 'top';
-  top.append(button('Search', () => openSearch()), button('Music', () => openMusic()), button(profiles().length > 1 ? profileName() : 'Profiles', () => openProfiles()));
+  top.append(button('Search', () => openSearch(), 'search'));
+  if (!kids.on) top.append(button('Music', () => openMusic(), 'music'));
+  top.append(button('Browse', () => openBrowse(), 'browse'));
+  if (kids.on) top.append(button('Leave kids mode', leaveKids, 'kids'));
+  else top.append(button(profiles().length > 1 ? profileName() : 'Profiles', () => openProfiles(), 'profiles'));
+  if (!demo && !kids.on) top.append(button('Settings', () => openSettings(), 'settings'));
   if (demo) top.append(button('Leave demo', leaveDemo));
   home.append(top, hero(featured, [...playButtons(featured), button('Details', () => openDetail(featured))]));
   const caption = captionOf;
@@ -183,11 +197,13 @@ function drawHome() {
   const fresh = recentlyAdded();
   if (fresh.length) home.append(row('Recently Added', fresh.map((v) => card(v, v.kind === 'show' ? `${v.episodes.length} episodes` : caption(v), () => openDetail(v), posters))));
   if (lib.movies.length) home.append(row('Movies', lib.movies.map((v) => card(v, caption(v), () => openDetail(v), posters))));
+  const groups = collections();
+  if (groups.length) home.append(row('Collections', groups.map((c) => card(c, `${c.movies.length} movies`, () => openBrowse(c.key), posters))));
   if (lib.shows.length) home.append(row('TV Shows', lib.shows.map((v) => card(v, `${seasonsOf(v).length} seasons · ${v.episodes.length} episodes`, () => openDetail(v), posters))));
   if (lib.clips.length) home.append(row('Other Videos', lib.clips.map((v) => card(v, caption(v), () => play(v)))));
   home.append(el('credit', demo ? window.DEMO.credit : posters ? 'This product uses the TMDB API but is not endorsed or certified by TMDB.' : artError ? `Posters are off: ${artError}.` : ''));
   if (demo) home.append(el('notice', 'Demo with free sample films. Nothing here comes from your NAS.'));
-  if (nasProblem) home.append(el('notice', 'Your NAS is busy or off. Showing the saved list.'));
+  if (nasProblem) home.append(el('notice', _('Your NAS is busy or off. Showing the saved list.')));
   home._featured = featured;
 }
 // Newest first, by the day the NAS first saw the file, then by the file's own date.
@@ -199,9 +215,9 @@ function recentlyAdded() {
 }
 function drawDetail(v, season) {
   const d = $('detail');
-  d.replaceChildren(hero(v, playButtons(v)));
+  d.replaceChildren(hero(v, [...playButtons(v), ...(demo || kids.on ? [] : [button('More', () => openMore(v), 'more')])]));
   glide(d, 'scrollTop', 0, true);
-  if (v.kind !== 'show') return;
+  if (v.kind !== 'show') return void d.append(...aboutRows(v));
   const tabs = el('seasons'), holder = el('');
   tabs.dataset.row = 'seasons';
   const select = (s) => {
@@ -210,11 +226,11 @@ function drawDetail(v, season) {
     holder.replaceChildren(row('', v.episodes.filter((e) => e.season === s).map((e) => card(e, `Episode ${e.episode} · ${mins(e.duration)}`, () => play(e)))));
   };
   for (const s of seasonsOf(v)) {
-    const t = focusable(el('season', `Season ${s}`), () => select(s));
+    const t = focusable(el('season', _(`Season ${s}`)), () => select(s));
     t._season = s; t._onfocus = () => select(s);
     tabs.append(t);
   }
-  d.append(tabs, holder);
+  d.append(tabs, holder, ...aboutRows(v));
   select(season || upNext(v).season);
 }
 function captionOf(v) { return v.kind === 'episode' ? `${v.show} · ${epCode(v)}` : [v.year, v.duration ? mins(v.duration) : ''].filter(Boolean).join(' · '); }
@@ -223,18 +239,25 @@ function showScreen(name) {
   $('home').hidden = name !== 'home';
   $('detail').hidden = name !== 'detail';
   $('search').hidden = name !== 'search';
+  $('browse').hidden = name !== 'browse';
   $('music').hidden = name !== 'music';
   $('album').hidden = name !== 'album';
   $('nowPlaying').hidden = name !== 'now';
   $('player').hidden = name !== 'player';
 }
+// Opening one film from another's page remembers the way back.
+let detailTrail = [];
 function openDetail(v) {
-  returnFocus = focused && focused.dataset.key;
-  detailFrom = screen;
+  if (screen === 'detail') detailTrail.push(openItem);
+  else { detailTrail = []; returnFocus = focused && focused.dataset.key; detailFrom = screen; }
+  showDetail(v);
+}
+function showDetail(v) {
   openItem = v;
   drawDetail(v);
   showScreen('detail');
   setBackdrop(v);
+  focused = null;
   focus($('detail').querySelector('.f'));
 }
 // ---------- Search ----------
@@ -246,7 +269,7 @@ function findVideos(text) {
   const rank = (v) => { const t = plain(v.title); return t.startsWith(q) ? 0 : (' ' + t).includes(' ' + words[0]) ? 1 : 2; };
   const sorted = (list) => list.map((v) => [rank(v), v]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   // The TMDB name is searched too, so "Live Free" finds "Die Hard 4".
-  const titles = [...lib.movies, ...lib.shows, ...lib.clips].filter((v) => { const h = plain([v.title, v.year, artFor(v).match].filter(Boolean).join(' ')); return words.every((w) => h.includes(w)); });
+  const titles = [...lib.movies, ...lib.shows, ...lib.clips].filter((v) => { const h = plain([v.title, v.year, artFor(v).match, ...(artFor(v).people || []).map((p) => p.name)].filter(Boolean).join(' ')); return words.every((w) => h.includes(w)); });
   const episodes = lib.shows.flatMap((s) => s.episodes).filter((e) => {
     const own = plain(`${e.title} s${e.season}e${e.episode} s${String(e.season).padStart(2, '0')}e${String(e.episode).padStart(2, '0')}`), all = plain(e.show) + ' ' + own;
     return words.every((w) => all.includes(w)) && words.some((w) => own.includes(w) && !plain(e.show).includes(w));
@@ -259,7 +282,7 @@ function openSearch(key) {
   const line = (name, keys) => {
     const r = el('keys');
     r.dataset.row = name;
-    for (const [label, action] of keys) r.append(focusable(el('key' + (label.length > 1 ? ' wide' : ''), label), action));
+    for (const [label, action] of keys) r.append(focusable(el('key' + (label.length > 1 ? ' wide' : ''), _(label)), action));
     return r;
   };
   const letter = (c) => [c, () => type(c)];
@@ -278,29 +301,29 @@ function type(c) {
 }
 function drawResults() {
   const box = $('results'), line = $('search').querySelector('.query'), found = findVideos(query);
-  line.textContent = query ? query.toUpperCase() + '|' : 'Search movies, shows and music';
+  line.textContent = query ? query.toUpperCase() + '|' : _(kids.on ? 'Search movies and shows' : 'Search movies, shows and music');
   line.classList.toggle('empty', !query);
   box.replaceChildren();
   const posters = found.titles.some((v) => artFor(v).poster);
   if (found.titles.length) box.append(row('Movies & Shows', found.titles.map((v) => card(v, v.kind === 'show' ? `${v.episodes.length} episodes` : captionOf(v), () => (v.kind === 'clip' ? play(v) : openDetail(v)), posters))));
   if (found.episodes.length) box.append(row('Episodes', found.episodes.map((v) => card(v, captionOf(v), () => play(v)))));
-  box.append(...musicResults(query));
-  if (plain(query) && !box.children.length) box.append(el('none', `Nothing on your NAS matches “${query.trim()}”.`));
+  if (!kids.on) box.append(...musicResults(query));
+  if (plain(query) && !box.children.length) box.append(el('none', _(`Nothing on your NAS matches “${query.trim()}”.`)));
   if (focused && !focused.isConnected) focus($('search').querySelector('.f'));
 }
 function goHome(key, target = '[data-row="hero"] .f') {
   openItem = null;
-  if (freshLib) { lib = freshLib; freshLib = null; } // swapped only here, never while something is open or playing
+  if (freshLib) { setLib(freshLib); freshLib = null; } // swapped only here, never while something is open or playing
   drawHome();
   showScreen('home');
   const same = [...$('home').querySelectorAll('.card')].filter((c) => c.dataset.key === key); // a title can be in several rows
   if (lib) focus(same.find((c) => c.closest('[data-row]').dataset.row === homeRow) || same[0] || $('home').querySelector(target) || $('home').querySelector('.f'));
 }
-function showMessage(title, detail, retry) {
+function showMessage(title, detail, retry, label = 'Try again') {
   const m = $('message');
-  m.replaceChildren(el('', title, 'h1'));
-  if (detail) m.append(el('', detail, 'p'));
-  if (retry) { const b = el('buttons'); b.dataset.row = 'message'; b.append(button('Try again', retry)); if (window.DEMO) b.append(button('Try the demo', startDemo)); m.append(b); focus(b.firstChild); }
+  m.replaceChildren(el('', _(title), 'h1'));
+  if (detail) m.append(el('', _(detail), 'p'));
+  if (retry) { const b = el('buttons'); b.dataset.row = 'message'; b.append(button(label, retry)); if (window.DEMO) b.append(button('Try the demo', startDemo)); m.append(b); focus(b.firstChild); }
 }
 
 // ---------- Smooth scrolling ----------
@@ -359,20 +382,22 @@ function focus(node, fromPointer) {
   if (page && strip) {
     let y = 0; // measured without any movement that is still running
     for (let n = strip; n && n !== page; n = n.offsetParent) y += n.offsetTop;
-    glide(page, 'scrollTop', ['hero', 'top', 'keys', 'musictop', 'albumtop'].includes(strip.dataset.row) ? 0 : y - (1080 - strip.offsetHeight) / 2, atOnce);
+    glide(page, 'scrollTop', ['hero', 'top', 'keys', 'musictop', 'albumtop', 'filters'].includes(strip.dataset.row) ? 0 : y - (1080 - strip.offsetHeight) / 2, atOnce);
   }
 }
 function layer() {
   if (menuOpen()) return $('menu');
-  if (screen === 'player') return $('tracks');
+  if (screen === 'player') return nextUpOpen() ? $('nextUp') : $('tracks');
   return $('message').querySelector('.f') ? $('message') : $(screen === 'now' ? 'nowPlaying' : screen);
 }
 function move(code) {
   const rows = [...layer().querySelectorAll('[data-row]')];
   if (!focused || !focused.isConnected) return focus(layer().querySelector('.f'));
   const r = focused.closest('[data-row]');
-  if (code === KEY.LEFT) return focus(focused.previousElementSibling);
-  if (code === KEY.RIGHT) return focus(focused.nextElementSibling);
+  if (code === KEY.LEFT || code === KEY.RIGHT) {
+    const next = code === KEY.LEFT ? focused.previousElementSibling : focused.nextElementSibling;
+    return next && next.classList.contains('f') && !next.hidden ? focus(next) : undefined;
+  }
   const target = rows[rows.indexOf(r) + (code === KEY.DOWN ? 1 : -1)];
   if (target && target.classList.contains('tiles') && r.classList.contains('tiles')) return focus(target.children[Math.min([...r.children].indexOf(focused), target.children.length - 1)]);
   if (target) focus(target._last && target._last.isConnected ? target._last : target.querySelector('.f'));
@@ -385,6 +410,7 @@ let playing = null, loadTimer = 0, osdTimer = 0, seekTarget = null, seekTimer = 
 function play(v, at) {
   if (screen !== 'player') { beforePlayer = screen; playerFocusKey = focused && focused.dataset.key; }
   stopMusic();
+  closeNextUp();
   playing = v;
   startAt = at == null ? resumeAt(v) : at;
   lastSave = 0; seekTarget = null; clearTimeout(seekTimer);
@@ -409,6 +435,7 @@ function start() { const p = video.play(); if (p) p.catch(() => {}); }
 function stopPlayer() {
   if (playing) saveProgress(playing, video.currentTime, video.duration);
   playing = null;
+  closeNextUp();
   setSubtitle(null);
   clearTimeout(seekTimer); clearTimeout(loadTimer);
   video.pause(); video.removeAttribute('src'); video.load();
@@ -425,6 +452,7 @@ const playbar = $('playbar'), onBar = () => screen === 'player' && !!focused && 
 for (const [id, label, action] of [['pBack', '−10 s', () => seek(-10)], ['pPlay', '', () => toggle()], ['pForward', '+10 s', () => seek(10)], ['pStart', 'Start over', () => { clearTimeout(seekTimer); seekTarget = null; video.currentTime = 0; showOsd(); }], ['pStop', 'Stop', () => stopPlayer()], ['pSleep', 'Sleep timer', () => openSleep()], ['pTracks', 'Audio & subtitles', () => openTracks()]]) {
   const b = button(label, action);
   b.id = id;
+  b._label = label;
   playbar.append(b);
 }
 function leaveBar() { if (onBar()) { focused.classList.remove('on'); focused = null; } }
@@ -438,9 +466,9 @@ function drawTime() {
   $('fill').style.width = d ? (t / d) * 100 + '%' : 0;
   $('now').textContent = clock(t);
   $('left').textContent = d ? '-' + clock(d - t) : '';
-  $('hint').textContent = video.paused ? 'Paused' : audioCount() || subs.tracks.length ? '▲ Controls   ▼ Audio & subtitles' : '▲ Controls';
-  $('pPlay').textContent = video.paused ? '▶  Play' : '❚❚  Pause';
-  $('pSleep').textContent = sleepLabel();
+  $('hint').textContent = _(video.paused ? 'Paused' : audioCount() || subs.tracks.length ? '▲ Controls   ▼ Audio & subtitles' : '▲ Controls');
+  $('pPlay').textContent = _(video.paused ? '▶  Play' : '❚❚  Pause');
+  $('pSleep').textContent = _(sleepLabel());
   $('pTracks').hidden = !(audioCount() || subs.tracks.length);
 }
 // Collect quick presses into one seek, so the NAS is not asked for every step.
@@ -477,20 +505,19 @@ function openTracks() {
   box.replaceChildren();
   const add = (label, on, action) => { const r = el(''); r.dataset.row = 'opt'; r.append(focusable(el('opt' + (on ? ' sel' : ''), label), () => { action(); closeTracks(); })); box.append(r); };
   if (audio.length) {
-    box.append(el('', 'Audio', 'h3'));
-    audio.forEach((t, i) => add([languageName(t.language) || t.label || `Track ${i + 1}`, fileAudio.length === audio.length ? CODECS[fileAudio[i].codec] : ''].filter(Boolean).join(' · '), t.enabled, () => { rememberAudio(t.language); chooseAudio(t); }));
-    if (audio.length === 1) box.append(el('note', fileAudio.length > 1 ? 'The other audio tracks in this file are not supported here' : 'This is the only audio track in this file', 'p'));
+    box.append(el('', _('Audio'), 'h3'));
+    audio.forEach((t, i) => add([languageName(t.language, menuLanguage) || t.label || _(`Track ${i + 1}`), fileAudio.length === audio.length ? CODECS[fileAudio[i].codec] : ''].filter(Boolean).join(' · '), t.enabled, () => { rememberAudio(t.language); chooseAudio(t); }));
+    if (audio.length === 1) box.append(el('note', _(fileAudio.length > 1 ? 'The other audio tracks in this file are not supported here' : 'This is the only audio track in this file'), 'p'));
   }
   if (subs.tracks.length) {
-    box.append(el('', 'Subtitles', 'h3'));
-    const style = el('');
-    style.dataset.row = 'opt';
-    style.append(focusable(el('opt more', `Style: ${SUB_STYLES[subStyle.look]}, ${SUB_SIZES[subStyle.size]}`), () => openStyles()));
-    box.append(style);
-    add('Off', !subs.on, () => { rememberSubtitle(null); setSubtitle(null); });
+    box.append(el('', _('Subtitles'), 'h3'));
+    const more = (label, action) => { const r = el(''); r.dataset.row = 'opt'; r.append(focusable(el('opt more', label), action)); box.append(r); };
+    more(_(`Style: ${SUB_STYLES[subStyle.look]}, ${SUB_SIZES[subStyle.size]}`), () => openStyles());
+    if (subs.on) more(_(`Timing: ${shiftLabel()}`), () => openTiming());
+    add(_('Off'), !subs.on, () => { rememberSubtitle(null); setSubtitle(null); });
     subs.tracks.forEach((t) => add(subtitleLabel(t), t === subs.on, () => { rememberSubtitle({ language: t.language, name: t.name }); setSubtitle(t); }));
   }
-  if (!subs.tracks.length) box.append(el('', 'Subtitles', 'h3'), el('note', 'No subtitles found in this file', 'p'));
+  if (!subs.tracks.length) box.append(el('', _('Subtitles'), 'h3'), el('note', _('No subtitles found in this file'), 'p'));
   box.hidden = false;
   box.scrollTop = 0;
   drawSubtitles();
@@ -511,9 +538,9 @@ function openStyles(chosen) { // stays open, so each choice can be judged on the
   stylesOpen = true;
   box.replaceChildren();
   const list = (title, field, names) => {
-    box.append(el('', title, 'h3'));
+    box.append(el('', _(title), 'h3'));
     for (const id of Object.keys(names)) {
-      const r = el(''), o = el('opt' + (subStyle[field] === id ? ' sel' : ''), names[id]);
+      const r = el(''), o = el('opt' + (subStyle[field] === id ? ' sel' : ''), _(names[id]));
       r.dataset.row = 'opt';
       o.dataset.id = id;
       r.append(focusable(o, () => { subStyle = { ...subStyle, [field]: id }; store.set('subStyle', subStyle); applyStyle(); drawnSubtitles = ''; openStyles(id); }));
@@ -528,14 +555,40 @@ function openStyles(chosen) { // stays open, so each choice can be judged on the
   focus(box.querySelector(chosen ? `[data-id="${chosen}"]` : '.sel'));
 }
 
+// ---------- Subtitle timing ----------
+let subShift = 0; // seconds; above zero shows them later. Each file keeps its own.
+const subTime = () => video.currentTime - subShift;
+const shiftLabel = () => (subShift ? `${Math.abs(subShift)} s ${subShift > 0 ? 'later' : 'earlier'}` : 'as in the file');
+function openTiming(chosen) { // stays open, so it can be matched to the speech
+  const box = $('tracks');
+  stylesOpen = 'timing';
+  box.replaceChildren(el('', _('Subtitle timing'), 'h3'), el('note', _(shiftLabel()), 'p'));
+  const change = (id, label, to) => {
+    const r = el(''), o = focusable(el('opt', _(label)), () => {
+      subShift = Math.max(-120, Math.min(120, to()));
+      const { [playing.key]: old, ...rest } = store.get('subShifts', {});
+      store.set('subShifts', subShift ? { ...rest, [playing.key]: subShift } : rest);
+      openTiming(id);
+    });
+    r.dataset.row = 'opt'; o.dataset.id = id;
+    r.append(o); box.append(r);
+  };
+  change('earlier', 'Show earlier', () => subShift - 0.25);
+  change('later', 'Show later', () => subShift + 0.25);
+  change('reset', 'Back to normal', () => 0);
+  box.hidden = false;
+  drawSubtitles();
+  focus(box.querySelector(`[data-id="${chosen || 'later'}"]`));
+}
+
 // ---------- Subtitles ----------
 const CODES = { ger: 'de', fre: 'fr', dut: 'nl', cze: 'cs', gre: 'el', chi: 'zh', rum: 'ro', slo: 'sk', per: 'fa', may: 'ms', ice: 'is', alb: 'sq', arm: 'hy', baq: 'eu', bur: 'my', geo: 'ka', mac: 'mk', tib: 'bo', wel: 'cy' };
-function languageName(code) {
+function languageName(code, shown = 'en') {
   if (!code || code === 'und') return '';
-  try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(CODES[code] || code); } catch (e) { return code; }
+  try { return new Intl.DisplayNames([shown], { type: 'language' }).of(CODES[code] || code); } catch (e) { return code; }
 }
 function subtitleLabel(t) {
-  const language = languageName(t.language), name = t.name.length > 32 ? '' : t.name; // long names are release tags
+  const language = languageName(t.language, menuLanguage), name = t.name.length > 32 ? '' : t.name; // long names are release tags
   if (!language || name.toLowerCase().startsWith(language.toLowerCase())) return name || language || `Track ${t.id}`;
   return name ? `${language} · ${name}` : language;
 }
@@ -549,6 +602,7 @@ const CODECS = { A_AAC: 'AAC', A_AC3: 'Dolby Digital', A_EAC3: 'Dolby Digital Pl
 let fileAudio = [];
 async function loadSubtitleTracks(v) {
   fileAudio = [];
+  subShift = store.get('subShifts', {})[v.key] || 0;
   subs = { ...subs, tracks: [] };
   movieHdr = !!v.hdr;
   applyStyle();
@@ -590,7 +644,7 @@ async function fetchSubtitles(from, to) {
 }
 function tickSubtitles() {
   if (!playing || !subs.on) return;
-  const t = video.currentTime, span = subs.on.image ? 60 : 180;
+  const t = subTime(), span = subs.on.image ? 60 : 180;
   if (!subs.busy && !video.seeking && Date.now() > subs.retryAt) {
     if (t < subs.from || t > subs.to) { subs.lines = []; subs.from = Math.max(0, t - 5); subs.to = subs.from; fetchSubtitles(subs.from, t + span); }
     else if (t > subs.to - span / 2) { subs.lines = subs.lines.filter((l) => l.end > t - 30); subs.from = Math.max(subs.from, t - 30); fetchSubtitles(subs.to, subs.to + span); }
@@ -599,13 +653,13 @@ function tickSubtitles() {
 }
 let drawnSubtitles = '';
 function drawSubtitles() {
-  const t = video.currentTime, now = subs.on && playing ? subs.lines.filter((l) => l.start <= t && t < l.end).sort((a, b) => a.id - b.id) : [];
-  const key = now.length ? subs.on.id + ':' + now.map((l) => l.id).join() : stylesOpen ? 'sample' : '';
-  $('subs').classList.toggle('styling', stylesOpen);
+  const t = subTime(), now = subs.on && playing ? subs.lines.filter((l) => l.start <= t && t < l.end).sort((a, b) => a.id - b.id) : [];
+  const key = now.length ? subs.on.id + ':' + now.map((l) => l.id).join() : stylesOpen === true ? 'sample' : '';
+  $('subs').classList.toggle('styling', !!stylesOpen);
   if (key === drawnSubtitles) return;
   drawnSubtitles = key;
   $('subs').replaceChildren();
-  const words = now.length ? now.filter((l) => l.text).map((l) => l.text).join('\n') : stylesOpen ? 'Subtitles will look like this' : '';
+  const words = now.length ? now.filter((l) => l.text).map((l) => l.text).join('\n') : stylesOpen === true ? _('Subtitles will look like this') : '';
   if (words) { const p = el('', null, 'p'); p.append(el('', words, 'span')); $('subs').append(p); }
   for (const l of now) if (l.picture) {
     const k = 1920 / l.picture.w, all = l.picture.images, pic = el('pic');
@@ -642,7 +696,7 @@ video.addEventListener('ended', () => {
   saveProgress(playing, video.duration, video.duration);
   if (sleepAtEnd) return sleepNow();
   const n = playing.kind === 'episode' && nextEpisode(playing);
-  if (n) play(n); else stopPlayer();
+  if (n) offerNext(n); else stopPlayer();
 });
 ['canplay', 'playing', 'seeked'].forEach((e) => video.addEventListener(e, () => {
   clearTimeout(loadTimer);
@@ -654,7 +708,7 @@ function playFailed() {
   if (!playing) return;
   clearTimeout(loadTimer);
   $('spinner').hidden = true;
-  $('playError').replaceChildren(el('', "This video can't be played", 'h1'), el('', playing.incomplete ? 'The file on the NAS is incomplete. Copy it to the NAS again.' : onTv ? 'The format may not be supported, or the NAS stopped responding.' : 'This PC browser probably lacks the video format (HEVC). Try this one on the TV.', 'p'), button('Go back', stopPlayer));
+  $('playError').replaceChildren(el('', _("This video can't be played"), 'h1'), el('', playing.incomplete ? 'The file on the NAS is incomplete. Copy it to the NAS again.' : onTv ? 'The format may not be supported, or the NAS stopped responding.' : 'This PC browser probably lacks the video format (HEVC). Try this one on the TV.', 'p'), button('Go back', stopPlayer));
   $('playError').hidden = false;
   focus($('playError').querySelector('.f'), true);
 }
@@ -664,9 +718,10 @@ function back() {
   if (menuOpen()) return closeMenu();
   if (onBar() && $('tracks').hidden && $('playError').hidden) return leaveBar();
   if (screen === 'player') return $('tracks').hidden ? stopPlayer() : stylesOpen ? openTracks() : closeTracks();
-  if (screen === 'detail') return detailFrom === 'search' ? openSearch(returnFocus) : goHome(returnFocus);
+  if (screen === 'detail') return detailTrail.length ? showDetail(detailTrail.pop()) : detailFrom === 'search' ? openSearch(returnFocus) : detailFrom === 'browse' ? openBrowse(browseFilter, returnFocus) : goHome(returnFocus);
+  if (screen === 'browse') return goHome(null, '.top [data-go=browse]');
   if (screen === 'search') return goHome(null, '.top .f');
-  if (screen === 'music') return goHome(null, '.top .f:nth-child(2)');
+  if (screen === 'music') { if (musicView === 'singers') { musicView = 'albums'; return openMusic(null, 'view'); } return goHome(null, '.top [data-go=music]'); }
   if (screen === 'album') return albumFrom === 'search' ? openSearch(album.key) : openMusic(album.key);
   if (screen === 'now') return nowFrom === 'album' ? openAlbum(album, queue[at] && queue[at].url) : nowFrom === 'search' ? openSearch() : openMusic();
   const system = window.webOSSystem || window.PalmSystem;
@@ -685,6 +740,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (screen === 'player' && $('tracks').hidden) {
     if (!$('playError').hidden) return k === KEY.OK ? stopPlayer() : undefined;
+    if (nextUpOpen()) return k === KEY.LEFT || k === KEY.RIGHT ? move(k) : k === KEY.OK ? !e.repeat && focused && focused._go() : k === KEY.PLAY ? playNext() : k === KEY.STOP ? stopPlayer() : undefined;
     if (onBar()) {
       if (k === KEY.LEFT || k === KEY.RIGHT) {
         const next = k === KEY.LEFT ? focused.previousElementSibling : focused.nextElementSibling;
@@ -714,14 +770,14 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('mousemove', (e) => {
   document.body.classList.add('pointer');
-  if (screen === 'player') showOsd();
+  if (screen === 'player' && !nextUpOpen()) showOsd();
   const f = e.target.closest && e.target.closest('.f');
   if (f) focus(f, true); else leaveBar();
 });
 document.addEventListener('click', (e) => {
   const f = e.target.closest('.f'), n = e.target.closest('.nudge'), t = e.target.closest('#track');
   if (f) { focus(f, true); f._go(); } else if (menuOpen()) { if (!e.target.closest('.panel')) closeMenu(); } else if (n) n._nudge();
-  else if (screen !== 'player' || !$('playError').hidden) return;
+  else if (screen !== 'player' || !$('playError').hidden || nextUpOpen()) return;
   else if (!$('tracks').hidden) closeTracks();
   else if (t) { const r = t.getBoundingClientRect(); if (video.duration) seek(((e.clientX - r.left) / r.width) * video.duration - (seekTarget == null ? video.currentTime : seekTarget)); }
   else toggle();
@@ -731,19 +787,25 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && pla
 
 // ---------- Start ----------
 // The last list is kept on the TV, so the home screen opens even when the NAS is busy.
+// In kids mode the app sees only the allowed titles; allLib always holds everything.
+function setLib(full) {
+  allLib = full;
+  const ok = (v) => kids.allow.includes(v.key);
+  lib = full && kids.on ? { movies: full.movies.filter(ok), shows: full.shows.filter(ok), clips: [] } : full;
+}
 let freshLib = null, nasProblem = false, refreshing = false, refreshedAt = 0, retryTimer = 0;
 function startDemo() {
   demo = true;
   clearTimeout(retryTimer);
   freshLib = null; nasProblem = false;
-  lib = window.DEMO.lib; music = window.DEMO.music;
+  setLib(window.DEMO.lib); music = window.DEMO.music;
   $('message').replaceChildren();
   goHome();
 }
 function leaveDemo() {
   stopMusic();
-  demo = false; lib = null; queue = [];
-  music = store.get('music', null);
+  demo = false; setLib(null); queue = [];
+  setMusic(store.get('music', null));
   $('home').replaceChildren();
   paintBackdrop('');
   load();
@@ -760,7 +822,7 @@ async function refreshLibrary() {
     // Right after a restart the NAS can report an empty library; do not lose the saved one.
     if (lib && !next.movies.length && !next.shows.length && !next.clips.length) throw new Error('The NAS reports no videos');
     store.set('location', r.location);
-    const changed = !lib || JSON.stringify(next) !== JSON.stringify({ movies: lib.movies, shows: lib.shows, clips: lib.clips });
+    const changed = !lib || JSON.stringify(next) !== JSON.stringify({ movies: allLib.movies, shows: allLib.shows, clips: allLib.clips });
     freshLib = changed ? next : null;
     if (changed) store.set('library', next);
     const redraw = changed || nasProblem;
@@ -782,7 +844,7 @@ async function refreshLibrary() {
 const focusedRow = () => { const r = focused && focused.isConnected && focused.closest('[data-row]'); return r && r.dataset.row === 'top' ? `.top .f:nth-child(${[...r.children].indexOf(focused) + 1})` : undefined; };
 function load() {
   const saved = store.get('library', null);
-  if (saved && !lib) { lib = saved; goHome(); } else if (!lib) showMessage('Home Cinema', 'Connecting to your NAS…');
+  if (saved && !lib) { setLib(saved); goHome(); } else if (!lib) showMessage('Home Cinema', 'Connecting to your NAS…');
   refreshLibrary();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && lib && Date.now() - refreshedAt > 300000) refreshLibrary(); });

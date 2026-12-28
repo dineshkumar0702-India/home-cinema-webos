@@ -1,6 +1,6 @@
 'use strict';
 // ---------- Menus over any screen ----------
-let menuReturn = null, menuType = null;
+let menuReturn = null, menuType = null, menuDone = null;
 function menuOpen() { return !$('menu').hidden; }
 function showPanel(children, target) {
   if (!menuOpen()) menuReturn = focused;
@@ -15,10 +15,11 @@ function showPanel(children, target) {
 // rows: [label, action, selected]. The menu closes before the action runs.
 function openMenu(title, rows, note) {
   menuType = null;
-  showPanel([el('', title, 'h2'), ...(note ? [el('note', note, 'p')] : []), ...rows.map(([label, action, selected]) => {
-    const r = el('');
+  showPanel([el('', _(title), 'h2'), ...(note ? [el('note', _(note), 'p')] : []), ...rows.map(([label, action, selected, picture]) => {
+    const r = el(''), o = el('opt' + (selected ? ' sel' : '') + (picture !== undefined ? ' pictured' : ''), _(label));
     r.dataset.row = 'opt';
-    r.append(focusable(el('opt' + (selected ? ' sel' : ''), label), () => { closeMenu(); action(); }));
+    if (picture !== undefined) { const p = el('thumb'); if (picture) p.style.backgroundImage = `url("${encodeURI(picture)}")`; o.prepend(p); }
+    r.append(focusable(o, () => { closeMenu(); action(); }));
     return r;
   })], '.sel');
 }
@@ -28,22 +29,25 @@ function closeMenu() {
   menuType = null;
   const to = menuReturn && menuReturn.isConnected ? menuReturn : layer().querySelector('.f');
   menuReturn = null; focused = null;
+  const done = menuDone;
+  menuDone = null;
   if (screen === 'player') showOsd();
   if (to && (screen !== 'player' || playbar.contains(to))) focus(to, true);
+  if (done) done();
 }
 const askSure = (title, note, yes, action) => openMenu(title, [['Cancel', () => {}, true], [yes, action]], note);
 function askText(title, start, done) {
   let text = start;
   const shown = el('query');
-  const draw = () => { shown.textContent = text ? text + '|' : 'Type a name'; shown.classList.toggle('empty', !text); };
-  const add = (c) => { text = (text + (!text || text.endsWith(' ') ? c.toUpperCase() : c.toLowerCase())).replace(/^ +/, '').replace(/ {2,}/g, ' ').slice(0, 24); draw(); };
+  const draw = () => { shown.textContent = text ? text + '|' : _('Type a name'); shown.classList.toggle('empty', !text); };
+  const add = (c) => { text = (text + (!text || text.endsWith(' ') ? c.toUpperCase() : c.toLowerCase())).replace(/^ +/, '').replace(/ {2,}/g, ' ').slice(0, 40); draw(); };
   const cut = () => { text = text.slice(0, -1); draw(); };
   const finish = () => { const t = text.trim(); if (t) { closeMenu(); done(t); } };
-  const line = (keys) => { const r = el('keys'); r.dataset.row = 'keys'; for (const [label, action] of keys) r.append(focusable(el('key' + (label.length > 1 ? ' wide' : ''), label), action)); return r; };
+  const line = (keys) => { const r = el('keys'); r.dataset.row = 'keys'; for (const [label, action] of keys) r.append(focusable(el('key' + (label.length > 1 ? ' wide' : ''), _(label)), action)); return r; };
   const letter = (c) => [c, () => add(c)];
-  showPanel([el('', title, 'h2'), shown, line([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter)),
+  showPanel([el('', _(title), 'h2'), shown, line([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter)),
     line([...[...'0123456789'].map(letter), ['Space', () => add(' ')], ['Delete', cut], ['Save', finish], ['Cancel', closeMenu]])]);
-  menuType = { add, cut };
+  menuType = { add, cut, set: (s) => { text = s; draw(); } };
   draw();
 }
 function typeInMenu(k) { // number keys on the remote, or a keyboard
@@ -53,7 +57,7 @@ function typeInMenu(k) { // number keys on the remote, or a keyboard
 }
 let toastTimer = 0;
 function toast(text) {
-  $('toast').textContent = text;
+  $('toast').textContent = _(text);
   $('toast').hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, 5000);
@@ -93,7 +97,7 @@ function openProfiles() {
   const list = profiles();
   openMenu('Profiles', [...list.map((p) => [p.name, () => { if (p.id !== profileId) switchProfile(p.id); }, p.id === profileId]),
     ...(list.length < 6 ? [['Add a person', addProfile]] : []),
-    [`Rename ${profileName()}`, () => askText('New name', profileName(), (name) => { store.set('profiles', profiles().map((p) => (p.id === profileId ? { ...p, name } : p))); if (screen === 'home' && lib) goHome(null, '.top .f:nth-child(3)'); })],
+    [`Rename ${profileName()}`, () => askText('New name', profileName(), (name) => { store.set('profiles', profiles().map((p) => (p.id === profileId ? { ...p, name } : p))); if (screen === 'home' && lib) goHome(null, '.top [data-go=profiles]'); })],
     ...(profileId ? [[`Remove ${profileName()}`, removeProfile]] : [])],
   'Everyone has their own watch history, languages, subtitle style, favourites and playlists.');
 }
@@ -128,7 +132,7 @@ setInterval(() => {
   const left = sleepAt - Date.now();
   if (left <= 0) return sleepNow();
   if (left <= 60000 && !sleepWarned) { sleepWarned = true; if (playing || !audio.paused) toast('The sleep timer stops this in 1 minute'); }
-  if (screen === 'now') $('mSleep').textContent = sleepLabel();
+  if (screen === 'now') $('mSleep').textContent = _(sleepLabel());
 }, 1000);
 
 // ---------- Favourites, playlists and recently played ----------
@@ -177,7 +181,3 @@ function renamePlaylist(a) {
 function deletePlaylist(a) {
   askSure(`Delete ${a.title}?`, 'Only the playlist is deleted. The songs stay on your NAS.', 'Delete playlist', () => { store.set('playlists', store.get('playlists', []).filter((p) => p.id !== a.list)); openMusic(); });
 }
-
-// ---------- Start ----------
-load();
-if (profiles().length > 1) openMenu("Who's watching?", profiles().map((p) => [p.name, () => { if (p.id !== profileId) switchProfile(p.id); }, p.id === profileId]));

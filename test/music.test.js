@@ -25,3 +25,18 @@ test('finds covers in ID3 tags', () => {
   assert.deepEqual([...coverFromTag(tag).data], [...jpg]);
   assert.equal(coverFromTag(Buffer.concat([tag.subarray(0, 25)])), null);
 });
+
+test('reads lyrics from a song and skips adverts', () => {
+  const { lyricsFromTag } = require('../service/music');
+  const frame = (id, body) => { const h = Buffer.alloc(10); h.write(id, 0, 'latin1'); h.writeUInt32BE(body.length, 4); return Buffer.concat([h, body]); };
+  const tag = (...f) => Buffer.concat([Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0]), ...f, Buffer.alloc(20)]);
+  const words = (kind, text) => frame('USLT', Buffer.concat([Buffer.from([kind]), Buffer.from('eng'), kind === 1 ? Buffer.from([0xff, 0xfe, 0, 0]) : Buffer.from([0]), kind === 1 ? Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')]) : Buffer.from(text, kind === 3 ? 'utf8' : 'latin1')]));
+  const song = ['First line of the song here', 'ಎರಡನೇ ಸಾಲು ಇಲ್ಲಿದೆ', 'The third line is also long', 'Fourth'].join('\n');
+  assert.deepEqual(lyricsFromTag(tag(words(3, song))).map((l) => l.text), song.split('\n'));
+  assert.deepEqual(lyricsFromTag(tag(words(1, song))).map((l) => l.text), song.split('\n'));
+  assert.deepEqual(lyricsFromTag(tag(words(0, '[00:05.50]One long line of words\n[00:01]Zero long line of words\n[01:10.2]Two long line\n[01:20]Three'))).map((l) => l.at), [1, 5.5, 70.2, 80]);
+  assert.deepEqual(lyricsFromTag(tag(words(0, 'www.NewKannada.com'))), []);
+  assert.deepEqual(lyricsFromTag(tag(words(0, 'Downloaded from our site, please visit again for all of the newest songs and videos'))), []);
+  const timed = Buffer.concat([Buffer.from([3]), Buffer.from('eng'), Buffer.from([2, 1, 0]), ...['a', 'b', 'c'].map((c, i) => Buffer.from([c.charCodeAt(0), 0, 0, 0, (i + 1) * 4, 0]))]);
+  assert.deepEqual(lyricsFromTag(tag(frame('SYLT', timed))), [{ at: 1.024, text: 'a' }, { at: 2.048, text: 'b' }, { at: 3.072, text: 'c' }]);
+});

@@ -207,3 +207,45 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: #08090
   .cover.huge { opacity: 0; transform: scale(.96); }
 }
 .cover.big, .cover.huge { box-shadow: 0 8px 24px #0006; }
+
+/* ---------- Browse, cast, up next, lyrics ---------- */
+.chips { gap: 14px; padding-top: 34px; padding-bottom: 18px; }
+.chips .season { flex: none; background: #ffffff14; white-space: nowrap; }
+.chips .season.sel { background: #ffffff38; }
+.chips .season.on { background: #fff; }
+#browse .tiles { gap: 32px; padding-top: 26px; }
+#browse .card.portrait .cap { margin-top: 14px; }
+#detail .strip { padding-bottom: 38px; }
+.person .cover b { font-size: 24px; }
+.opt.pictured { display: flex; align-items: center; gap: 22px; padding: 8px 20px; }
+.opt.pictured::after { margin-left: auto; }
+.thumb { width: 58px; height: 86px; border-radius: 8px; background: #2a2e3a center / cover; flex: none; }
+.panel { scroll-behavior: smooth; }
+#nextUp { position: absolute; z-index: 2; right: 96px; bottom: 96px; width: 720px; padding: 40px; border-radius: 28px; background: #1c1e26f5; color: #d5d7de; transition: opacity .35s ease, transform .55s var(--soft), display .35s allow-discrete; }
+#nextUp[hidden] { opacity: 0; transform: translateX(40px); pointer-events: none; }
+#nextUp h3 { font-size: 24px; color: #a4a7b3; font-weight: 600; }
+#nextUp h2 { font-size: 38px; margin: 10px 0 8px; line-height: 1.2; }
+#nextUp .note { font-size: 26px; color: #a4a7b3; margin-bottom: 28px; }
+#nextUp .btn.on { background: #b9b9be; }
+.words { position: relative; display: none; flex: 0 0 760px; height: 720px; overflow: hidden; font-size: 34px; line-height: 1.5; color: #c7c9d1; -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
+.words div { padding: 6px 0; transition: color .3s ease; }
+.words .now { color: #fff; font-weight: 600; }
+.reading .words { display: block; }
+.reading .cover.huge { display: none; }
+.reading .stage { gap: 70px; }
+.reading #mAlbum { display: none; }
+.reading .controls { flex-wrap: wrap; }
+@starting-style { #nextUp { opacity: 0; transform: translateX(40px); } }
+/* Indian scripts are taller and their words longer. */
+:root:not([lang="en"]) .hero h1, :root:not([lang="en"]) .musichead h1 { line-height: 1.2; }
+:root:not([lang="en"]) .btn { white-space: nowrap; }
+:root:not([lang="en"]) .top .btn { font-size: 24px; padding: 14px 26px; }
+:root:not([lang="en"]) #playbar .btn { font-size: 23px; padding: 15px 20px; }
+:root:not([lang="en"]) .controls .btn { font-size: 23px; padding: 18px 20px; }
+/* The TV's own letters for these two are small and sit high. */
+:root:is([lang="kn"], [lang="te"]) .btn { font-size: 34px; padding: 22px 40px 14px; }
+:root:is([lang="kn"], [lang="te"]) .top .btn { font-size: 30px; padding: 16px 26px 8px; }
+:root:is([lang="kn"], [lang="te"]) #playbar .btn { font-size: 27px; padding: 17px 18px 11px; }
+:root:is([lang="kn"], [lang="te"]) .controls .btn { font-size: 28px; padding: 20px 20px 13px; }
+:root:is([lang="kn"], [lang="te"]) :is(.row h2, .grouphead) { font-size: 40px; }
+:root:is([lang="kn"], [lang="te"]) :is(.opt, .season) { font-size: 32px; }

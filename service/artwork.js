@@ -42,7 +42,18 @@ function apiOnce(key, route, params = {}) {
 }
 
 const image = (p, size) => (p ? `${IMG}/${size}${p}` : null);
-const toArt = (r) => ({ match: `${r.title || r.name} (${(r.release_date || r.first_air_date || '').slice(0, 4)})`, poster: image(r.poster_path, 'w500'), backdrop: image(r.backdrop_path, 'w1280'), overview: r.overview || '' });
+const toArt = (r) => ({ id: r.id, ...detailsOf(r), match: `${r.title || r.name} (${(r.release_date || r.first_air_date || '').slice(0, 4)})`, poster: image(r.poster_path, 'w500'), backdrop: image(r.backdrop_path, 'w1280'), overview: r.overview || '' });
+function detailsOf(r) {
+  const c = r.credits || {}, group = r.belongs_to_collection;
+  const lead = (c.crew || []).filter((p) => p.job === 'Director').slice(0, 1).concat((r.created_by || []).slice(0, 1)).map((p) => ({ name: p.name, role: r.title ? 'Director' : 'Creator', photo: image(p.profile_path, 'w185') }));
+  return {
+    rating: r.vote_count >= 5 ? Math.round(r.vote_average * 10) / 10 : 0,
+    genres: (r.genres || []).map((g) => g.name),
+    language: r.original_language || '',
+    people: [...lead.slice(0, 1), ...(c.cast || []).slice(0, 10).map((p) => ({ name: p.name, role: p.character || '', photo: image(p.profile_path, 'w185') }))],
+    collection: group ? { id: group.id, name: group.name, poster: image(group.poster_path, 'w500'), backdrop: image(group.backdrop_path, 'w1280') } : null,
+  };
+}
 const yearOf = (r) => +(r.release_date || '').slice(0, 4);
 
 async function findMovie(key, m) {
@@ -82,7 +93,9 @@ async function loadArtwork(items, key = readKey()) {
   const work = async () => {
     for (let it; (it = queue.shift());) {
       try {
-        const r = await (it.kind === 'show' ? findShow(key, it) : findMovie(key, it));
+        if (it.tmdb === 0) { art[it.key] = null; continue; } // the user wants no poster
+        const found = it.tmdb ? { id: it.tmdb } : await (it.kind === 'show' ? findShow(key, it) : findMovie(key, it));
+        const r = found && await api(key, `/${it.kind === 'show' ? 'tv' : 'movie'}/${found.id}`, { append_to_response: 'credits' });
         if (it.kind === 'show' && r) {
           const stills = {};
           for (const season of new Set(it.episodes.map((e) => e.season))) {
@@ -97,4 +110,10 @@ async function loadArtwork(items, key = readKey()) {
   await Promise.all([1, 2, 3].map(work));
   return { art, error };
 }
-module.exports = { loadArtwork };
+// Possible matches for a title, for choosing by hand.
+async function searchArtwork(title, kind, key = readKey()) {
+  if (!key) throw new Error('No TMDB key is set up');
+  const found = (await api(key, kind === 'show' ? '/search/tv' : '/search/movie', { query: title })).results || [];
+  return found.slice(0, 7).map((r) => ({ id: r.id, title: r.title || r.name, year: (r.release_date || r.first_air_date || '').slice(0, 4), poster: image(r.poster_path, 'w154') }));
+}
+module.exports = { loadArtwork, searchArtwork };

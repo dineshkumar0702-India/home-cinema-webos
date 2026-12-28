@@ -1,0 +1,391 @@
+'use strict';
+// ---------- About a title: cast and collection ----------
+function aboutRows(v) {
+  const info = artFor(v), rows = [];
+  const group = info.collection && collections().find((c) => c.key === 'c:' + info.collection.id);
+  const others = group ? group.movies.filter((m) => m !== v) : [];
+  if (others.length) rows.push(row('More in this collection', others.map((m) => card(m, captionOf(m), () => openDetail(m), others.some((x) => artFor(x).poster)))));
+  if (info.people && info.people.length) {
+    const r = row('Cast', info.people.map((p) => {
+      const c = el('tile person'), pic = el('cover');
+      pic.style.background = p.photo ? `url("${encodeURI(p.photo)}") center 20% / cover, #23262f` : artOf({ title: p.name });
+      if (!p.photo) pic.append(el('', p.name, 'b'));
+      c.append(pic, el('cap', p.name), el('sub', _(p.role)));
+      return focusable(c, () => { query = p.name.toLowerCase().slice(0, 40); openSearch(); });
+    }));
+    rows.push(r);
+  }
+  return rows;
+}
+// Films of one series, oldest first. One film alone is not a collection.
+function collections() {
+  const all = new Map();
+  for (const m of lib.movies) {
+    const c = artFor(m).collection;
+    if (!c) continue;
+    if (!all.has(c.id)) all.set(c.id, { kind: 'collection', key: 'c:' + c.id, title: c.name, art: { poster: c.poster, backdrop: c.backdrop }, movies: [] });
+    all.get(c.id).movies.push(m);
+  }
+  const list = [...all.values()].filter((c) => c.movies.length > 1);
+  for (const c of list) c.movies.sort((a, b) => (a.year || 0) - (b.year || 0));
+  return list.sort((a, b) => a.title.localeCompare(b.title));
+}
+
+// ---------- Browse ----------
+let browseFilter = 'all';
+const isWatched = (v) => { const p = progress(); return v.kind === 'show' ? v.episodes.every((e) => p[e.key] && p[e.key].done) : !!(p[v.key] && p[v.key].done); };
+function filters() {
+  const all = [...lib.movies, ...lib.shows], groups = collections();
+  const kinds = (of, label) => {
+    const n = new Map();
+    for (const v of all) for (const k of of(artFor(v))) n.set(k, (n.get(k) || 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1]).map(([k]) => [k, label(k)]);
+  };
+  return [{ id: 'all', label: _('All'), list: all }, { id: 'new', label: _('Not watched'), list: all.filter((v) => !isWatched(v)) },
+    ...groups.map((c) => ({ id: c.key, label: c.title, list: c.movies })),
+    ...kinds((a) => (a.language ? [a.language] : []), (k) => languageName(k, menuLanguage)).map(([k, label]) => ({ id: 'l:' + k, label, list: all.filter((v) => artFor(v).language === k) })),
+    ...kinds((a) => a.genres || [], genreName).map(([k, label]) => ({ id: 'g:' + k, label, list: all.filter((v) => (artFor(v).genres || []).includes(k)) }))];
+}
+function openBrowse(filter = 'all', key) {
+  const b = $('browse'), head = el('musichead'), strip = el('strip chips'), holder = el(''), all = filters();
+  head.append(el('', _('Browse'), 'h1'));
+  strip.dataset.row = 'filters';
+  const select = (f) => {
+    browseFilter = f.id;
+    for (const c of strip.children) c.classList.toggle('sel', c._filter === f);
+    const posters = f.list.some((v) => artFor(v).poster), wide = posters ? 6 : 4;
+    holder.replaceChildren();
+    for (let i = 0; i < f.list.length; i += wide) {
+      const r = el('tiles');
+      r.dataset.row = 'tiles';
+      r.append(...f.list.slice(i, i + wide).map((v) => card(v, v.kind === 'show' ? `${v.episodes.length} episodes` : captionOf(v), () => openDetail(v), posters)));
+      holder.append(r);
+    }
+    if (!f.list.length) holder.append(el('credit', _('Nothing here')));
+  };
+  for (const f of all) {
+    const c = focusable(el('season', f.label), () => select(f));
+    c._filter = f; c._onfocus = () => { if (browseFilter !== f.id) select(f); };
+    strip.append(c);
+  }
+  b.replaceChildren(head, strip, holder);
+  const chosen = all.find((f) => f.id === filter) || all[0];
+  select(chosen);
+  paintBackdrop('');
+  showScreen('browse');
+  glide(b, 'scrollTop', 0, true);
+  focused = null;
+  const chip = [...strip.children].find((c) => c._filter === chosen);
+  strip._last = chip;
+  focus([...b.querySelectorAll('.card')].find((c) => key && c.dataset.key === key) || chip);
+}
+
+// ---------- The "More" menu of a title ----------
+function redrawDetail() {
+  if (screen !== 'detail' || !openItem) return;
+  const tab = $('detail').querySelector('.season.sel');
+  drawDetail(openItem, tab && tab._season);
+  setBackdrop(openItem);
+  focused = null;
+  focus($('detail').querySelector('[data-go=more]') || $('detail').querySelector('.f'));
+}
+function markWatched(list, done) {
+  const all = progress(), now = Date.now();
+  list.forEach((v, i) => { if (done) all[v.key] = { t: v.duration || 1, d: v.duration || 1, at: now + i, done: true }; else delete all[v.key]; });
+  store.set('progress', all);
+}
+function openMore(v) {
+  const rows = [], mark = (label, list, done) => rows.push([label, () => { markWatched(list, done); redrawDetail(); toast(done ? 'Marked as watched' : 'Marked as not watched'); }]);
+  if (v.kind === 'show') {
+    const tab = $('detail').querySelector('.season.sel'), season = tab && tab._season, part = v.episodes.filter((e) => e.season === season);
+    const all = part.every(isWatched);
+    mark(all ? `Mark season ${season} as not watched` : `Mark season ${season} as watched`, part, !all);
+    rows.push(['Choose watched episodes', () => openChecklist(`Season ${season}`, 'A tick means watched.', part.map((e) => ({ label: `${e.episode}. ${e.title}`, on: isWatched(e), change: (on) => markWatched([e], on) })), redrawDetail)]);
+    if (seasonsOf(v).length > 1) { const whole = isWatched(v); mark(whole ? 'Mark the whole show as not watched' : 'Mark the whole show as watched', v.episodes, !whole); }
+  } else mark(isWatched(v) ? 'Mark as not watched' : 'Mark as watched', [v], !isWatched(v));
+  if (continueWatching().some((x) => showOf(x) === v)) rows.push(['Remove from Continue Watching', () => { store.set('dismissed', { ...store.get('dismissed', {}), [v.key]: Date.now() }); toast('Removed. Your place is kept.'); }]);
+  rows.push(['Change the poster', () => openMatches(v)]);
+  openMenu(v.title, rows);
+}
+// Rows that can be ticked one after another.
+function openChecklist(title, note, items, done) {
+  const close = el('');
+  close.dataset.row = 'opt';
+  close.append(focusable(el('opt', _('Done')), closeMenu));
+  menuType = null;
+  showPanel([el('', _(title), 'h2'), el('note', _(note), 'p'), close, ...items.map((i) => {
+    const r = el(''), o = el('opt' + (i.on ? ' sel' : ''), i.label);
+    r.dataset.row = 'opt';
+    r.append(focusable(o, () => { i.on = !i.on; o.classList.toggle('sel', i.on); i.change(i.on); }));
+    return r;
+  })]);
+  menuDone = done || null;
+}
+async function openMatches(v, name = v.title) {
+  toast('Searching…');
+  let r;
+  try { r = await callService('artworkSearch', { title: name, kind: v.kind }); } catch (e) { r = { errorText: e.message }; }
+  $('toast').hidden = true;
+  if (screen !== 'detail' || openItem !== v || menuOpen()) return;
+  if (!r.returnValue) return toast(`Can't search now: ${r.errorText}`);
+  const picked = store.get('matches', {})[v.key], now = artFor(v).id;
+  openMenu(r.found.length ? 'Which one is it?' : 'Nothing found', [...r.found.map((f) => [f.title + (f.year ? ` (${f.year})` : ''), () => chooseMatch(v, f.id), f.id === now, f.poster]),
+    ['Search with another name', () => askText('Name of the movie or show', name, (n) => openMatches(v, n))],
+    ['Use no poster', () => chooseMatch(v, 0), picked === 0],
+    ...(picked !== undefined ? [['Find it automatically', () => chooseMatch(v)]] : [])]);
+}
+async function chooseMatch(v, id) {
+  const { [v.key]: old, ...rest } = store.get('matches', {});
+  store.set('matches', id === undefined ? rest : { ...rest, [v.key]: id });
+  try {
+    const r = await callService('artwork', { items: [artItem(v)] });
+    if (!r.returnValue || !(v.key in r.art)) throw new Error(r.error || r.errorText || 'No answer');
+    art[v.key] = { data: r.art[v.key], at: Date.now() };
+    store.set('art', art);
+    if (openItem === v) redrawDetail();
+    toast('Poster changed');
+  } catch (e) {
+    store.set('matches', old === undefined ? rest : { ...rest, [v.key]: old });
+    toast(`Can't change it now: ${e.message}`);
+  }
+}
+
+// ---------- Up next ----------
+let nextTimer = 0, nextEpisodeWaiting = null;
+function nextUpOpen() { return !$('nextUp').hidden; }
+function closeNextUp() { clearInterval(nextTimer); nextEpisodeWaiting = null; $('nextUp').hidden = true; }
+function playNext() { const n = nextEpisodeWaiting; closeNextUp(); if (n) play(n); }
+function offerNext(n) {
+  let left = 10;
+  const box = $('nextUp'), count = el('note', '', 'p'), b = el('buttons');
+  const say = () => { count.textContent = _(`Starts in ${left} s`); };
+  nextEpisodeWaiting = n;
+  b.dataset.row = 'next';
+  b.append(button('▶  Play now', playNext), button('Stop', () => stopPlayer()));
+  box.replaceChildren(el('', _('Up next'), 'h3'), el('', `${epCode(n)} · ${n.title}`, 'h2'), count, b);
+  say();
+  $('tracks').hidden = true; stylesOpen = false;
+  clearTimeout(osdTimer); $('osd').classList.add('off');
+  box.hidden = false;
+  if (!menuOpen()) { focused = null; focus(b.firstChild, true); }
+  clearInterval(nextTimer);
+  nextTimer = setInterval(() => { if (document.hidden) return; if (--left <= 0) playNext(); else say(); }, 1000);
+}
+
+// ---------- Singers, album names and lyrics ----------
+function singers() {
+  const all = new Map();
+  for (const a of music.albums) for (const t of a.tracks) for (const raw of t.artist.split(/\s*(?:[/,&;|]|\bfeat\b\.?|\bft\b\.?|\band\b)\s*/i)) {
+    // "A. R. Rahman", "A.R. Rahman" and "A.R.Rahman" are the same person.
+    const name = raw.trim(), id = plain(name).replace(/ /g, '');
+    if (id.length < 3 || /\d{4}/.test(name)) continue;
+    if (!all.has(id)) all.set(id, { kind: 'album', key: 'singer|' + id, list: 'singer', names: {}, artist: '', year: null, tracks: [] });
+    const s = all.get(id);
+    s.names[name] = (s.names[name] || 0) + 1;
+    if (!s.tracks.some((x) => x.url === t.url)) s.tracks.push({ ...t, album: a });
+  }
+  return [...all.values()].map((s) => ({ ...s, title: Object.entries(s.names).sort((a, b) => b[1] - a[1])[0][0] })).sort((a, b) => a.title.localeCompare(b.title));
+}
+function renameAlbum(a) {
+  const save = (name) => {
+    const { [a.key]: old, ...rest } = store.get('albumNames', {});
+    store.set('albumNames', name && name !== a.fileName ? { ...rest, [a.key]: name } : rest);
+    nameAlbums();
+    openAlbum(a);
+  };
+  const ask = () => askText('New name', a.title, save);
+  if (a.title === a.fileName) return ask();
+  openMenu(a.title, [['Change the name', ask], [`Use the name in the files: ${a.fileName}`, () => save('')]]);
+}
+let lyricsShown = false, lyrics = [], lyricsOf = '';
+async function loadLyrics(t) {
+  if (lyricsOf === t.url) return drawLyrics();
+  lyricsOf = t.url; lyrics = [];
+  drawLyrics();
+  if (t.album.demo) return;
+  try {
+    const r = await callService('lyrics', { url: t.url });
+    if (lyricsOf !== t.url) return;
+    lyrics = r.lines || [];
+    drawLyrics();
+  } catch (e) { /* the song still plays */ }
+}
+function drawLyrics() {
+  const box = $('nowPlaying').querySelector('.words');
+  if (screen !== 'now' || !box) return;
+  $('mLyrics').hidden = !lyrics.length;
+  if ($('mLyrics').hidden && focused === $('mLyrics')) focus($('mAlbum'));
+  $('mLyrics').textContent = _(lyricsShown ? 'Hide lyrics' : 'Lyrics');
+  $('nowPlaying').classList.toggle('reading', lyricsShown && lyrics.length > 0);
+  if (box._of === lyricsOf + lyrics.length) return;
+  box._of = lyricsOf + lyrics.length;
+  box.replaceChildren(...lyrics.map((l) => el('', l.text || ' ')));
+  glide(box, 'scrollTop', 0, true);
+}
+function followLyrics(duration) {
+  const box = $('nowPlaying').querySelector('.words');
+  if (!box || !lyricsShown || !lyrics.length || !box.children.length) return;
+  if (lyrics[0].at === undefined) return glide(box, 'scrollTop', duration ? (audio.currentTime / duration) * (box.scrollHeight - box.clientHeight) : 0);
+  let i = lyrics.length - 1;
+  while (i > 0 && lyrics[i].at > audio.currentTime + 0.2) i--;
+  if (box._line && box._line !== box.children[i]) box._line.classList.remove('now');
+  box._line = box.children[i];
+  box._line.classList.add('now');
+  glide(box, 'scrollTop', box._line.offsetTop - box.clientHeight / 2 + box._line.offsetHeight / 2);
+}
+
+// ---------- Settings ----------
+function openSettings() {
+  openMenu('Settings', [['Menu language', openLanguages], ['Kids mode', openKids], ['Phone remote', openRemote]]);
+}
+function openLanguages() {
+  openMenu('Menu language', Object.keys(LANGUAGES).map((id) => [LANGUAGES[id], () => {
+    setLanguage(id);
+    for (const b of playbar.children) b.textContent = _(b._label);
+    goHome(null, '.top [data-go=settings]');
+  }, id === menuLanguage]), 'Movie names and descriptions stay as they are.');
+}
+
+// ---------- Kids mode ----------
+// Only the allowed titles are shown, with their own watch history. Leaving needs the PIN.
+let kids = { pin: '', on: false, allow: [], from: '', ...store.get('kids', {}) }, pinMisses = 0, pinWait = 0;
+const saveKids = (change) => { kids = { ...kids, ...change }; store.set('kids', kids); };
+function askPin(title, done) {
+  let pin = '';
+  const shown = el('query'), draw = () => { shown.textContent = '●'.repeat(pin.length) + '○'.repeat(4 - pin.length); };
+  const add = (c) => { if (!/^\d$/.test(c)) return; pin += c; draw(); if (pin.length === 4) { closeMenu(); done(pin); } };
+  const cut = () => { pin = pin.slice(0, -1); draw(); };
+  const keys = el('keys');
+  keys.dataset.row = 'keys';
+  for (const [label, action] of [...[...'1234567890'].map((c) => [c, () => add(c)]), ['Delete', cut], ['Cancel', closeMenu]]) keys.append(focusable(el('key' + (label.length > 1 ? ' wide' : ''), _(label)), action));
+  showPanel([el('', _(title), 'h2'), shown, keys]);
+  menuType = { add, cut };
+  draw();
+}
+function checkPin(then) {
+  if (Date.now() < pinWait) return toast('Too many tries. Wait a minute.');
+  askPin('PIN for kids mode', (pin) => {
+    if (pin === kids.pin) { pinMisses = 0; return then(); }
+    if (++pinMisses >= 5) { pinMisses = 0; pinWait = Date.now() + 60000; }
+    toast('That PIN is not right');
+  });
+}
+function newPin(then) {
+  askPin('Choose a 4-digit PIN', (first) => askPin('Type it once more', (again) => {
+    if (first !== again) return toast('The two PINs are different. Nothing was saved.');
+    saveKids({ pin: first });
+    toast('PIN saved');
+    then();
+  }));
+}
+function openKids() { if (kids.pin) checkPin(kidsMenu); else newPin(kidsMenu); }
+function kidsMenu() {
+  openMenu('Kids mode', [['Turn on kids mode', enterKids], ['Choose what they can watch', chooseKids], ['Change the PIN', () => newPin(kidsMenu)]],
+    kids.allow.length ? `${kids.allow.length} titles allowed. Only these are shown, and leaving needs the PIN.` : 'First choose what they can watch.');
+}
+function chooseKids() {
+  openChecklist('Choose what they can watch', 'A tick means allowed.', [...allLib.movies, ...allLib.shows].map((v) => ({ label: v.title + (v.year ? ` (${v.year})` : ''), on: kids.allow.includes(v.key),
+    change: (on) => saveKids({ allow: on ? [...kids.allow, v.key] : kids.allow.filter((k) => k !== v.key) }) })), kidsMenu);
+}
+function enterKids() {
+  if (![...allLib.movies, ...allLib.shows].some((v) => kids.allow.includes(v.key))) return chooseKids();
+  saveKids({ on: true, from: profileId });
+  setLib(allLib);
+  switchProfile('kids');
+}
+function leaveKids() {
+  checkPin(() => {
+    saveKids({ on: false });
+    setLib(allLib);
+    $('message').replaceChildren();
+    switchProfile(profiles().some((p) => p.id === kids.from) ? kids.from : '');
+  });
+}
+
+// ---------- Phone remote ----------
+let remote = { on: false, code: '', token: '', ...store.get('remote', {}) }, remoteAddress = '', remoteLoop = 0;
+const PHONE_KEYS = { up: KEY.UP, down: KEY.DOWN, left: KEY.LEFT, right: KEY.RIGHT, ok: KEY.OK, back: KEY.BACK, rewind: KEY.REW, forward: KEY.FF, stop: KEY.STOP };
+const secret = (n) => [...crypto.getRandomValues(new Uint8Array(n))];
+function openRemote() {
+  if (!remote.on) return openMenu('Phone remote', [['Turn on', () => turnRemote(true)], ['Cancel', () => {}]], 'Use a phone on your home Wi-Fi to search, start a movie and control the TV. A phone must first type a code shown here.');
+  openMenu('Phone remote', [['OK', () => {}], ['Turn off and forget all phones', () => turnRemote(false)]], remoteAddress ? `On your phone's browser, open  ${remoteAddress}  and type the code  ${remote.code}` : 'Starting…');
+}
+async function turnRemote(on) {
+  remote = on ? { on, code: String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0'), token: secret(24).map((b) => b.toString(16).padStart(2, '0')).join('') } : { on };
+  store.set('remote', remote);
+  if (!on) { remoteLoop++; remoteAddress = ''; callService('remoteOff', {}).catch(() => {}); return toast('The phone remote is off'); }
+  if (await startRemote()) openRemote();
+}
+async function startRemote() {
+  const mine = ++remoteLoop;
+  try {
+    const r = await callService('remoteOn', { code: remote.code, token: remote.token, location: store.get('location', undefined) });
+    if (!r.returnValue) throw new Error(r.errorText);
+    remoteAddress = r.address;
+  } catch (e) { toast(`The phone remote could not start: ${e.message}`); return false; }
+  listenToPhone(mine);
+  return true;
+}
+let toldTitles = '', toldState = '', phoneNear = false;
+async function listenToPhone(mine) {
+  toldTitles = toldState = '';
+  while (mine === remoteLoop) {
+    try {
+      const r = await callService('remoteNext', {});
+      if (mine !== remoteLoop) return;
+      if (!r.returnValue) throw new Error(r.errorText);
+      if (!r.on) return void startRemote(); // the service was restarted
+      phoneNear = r.phone;
+      for (const c of r.commands) try { fromPhone(c); } catch (e) { console.error(e); }
+    } catch (e) { await new Promise((ok) => setTimeout(ok, 5000)); }
+  }
+}
+function tellPhone() {
+  if (!remote.on || !remoteAddress || !lib) return;
+  const titles = [...lib.movies, ...lib.shows, ...lib.clips].map((v) => ({ key: v.key, kind: v.kind, title: v.title, sub: v.kind === 'show' ? `${v.episodes.length} episodes` : [v.year, v.duration ? Math.round(v.duration / 60) + ' min' : ''].filter(Boolean).join(' · '), poster: (artFor(v).poster || '').replace('/w500/', '/w154/') }))
+    .concat(kids.on || !music ? [] : music.albums.map((a) => ({ key: a.key, kind: 'album', title: a.title, sub: [songs(a.tracks.length), a.artist].filter(Boolean).join(' · ') })));
+  const list = JSON.stringify(titles), send = {};
+  if (list !== toldTitles) send.titles = titles;
+  const song = !playing && audio.getAttribute('src') && queue[at], player = playing ? video : audio;
+  const state = playing || song ? { title: playing ? $('osdTitle').textContent : `${song.title} · ${song.album.title}`, paused: player.paused, time: Math.floor(player.currentTime), duration: Math.floor(player.duration || (playing || song).duration || 0) } : { title: '' };
+  const text = JSON.stringify(state);
+  if (text !== toldState) send.state = state;
+  if (!send.titles && !(send.state && (phoneNear || !toldState))) return;
+  if (send.titles) toldTitles = list;
+  if (send.state) toldState = text;
+  callService('remoteTell', send).then((r) => { phoneNear = !!r.phone; }, () => { toldTitles = toldState = ''; });
+}
+setInterval(tellPhone, 1500);
+function fromPhone(c) {
+  if (c.type === 'paired') { phoneNear = true; toldState = ''; return toast('A phone is connected'); }
+  if (!lib) return;
+  wake();
+  if (c.type === 'key') {
+    if (c.key === 'home') { closeMenu(); if (playing) stopPlayer(); return kids.on && !lib.movies.length && !lib.shows.length ? undefined : goHome(); }
+    if (c.key === 'toggle') return playing ? (nextUpOpen() ? playNext() : toggle()) : queue.length ? toggleMusic() : undefined;
+    if (playing && !nextUpOpen() && (c.key === 'rewind' || c.key === 'forward')) return seek(c.key === 'rewind' ? -10 : 10);
+    return void document.dispatchEvent(new KeyboardEvent('keydown', { keyCode: PHONE_KEYS[c.key], bubbles: true, cancelable: true }));
+  }
+  if (c.type === 'text') {
+    if (menuOpen()) return menuType && menuType.set ? menuType.set(c.text) : undefined;
+    if (playing) stopPlayer();
+    query = c.text.toLowerCase();
+    const wanted = query;
+    openSearch();
+    query = wanted;
+    drawResults();
+    return focus($('results').querySelector('.f') || $('search').querySelector('.f'));
+  }
+  const v = [...lib.movies, ...lib.shows, ...lib.clips].find((x) => x.key === c.key), a = !kids.on && music && music.albums.find((x) => x.key === c.key);
+  if (!v && !a) return;
+  closeMenu();
+  if (playing && (a || c.type === 'open')) stopPlayer();
+  if (a) { if (c.type === 'open') return openAlbum(a); playMusic(a.tracks.map((t) => ({ ...t, album: a })), 0); return openNow(); }
+  if (c.type === 'open' && v.kind !== 'clip') return openDetail(v);
+  play(v.kind === 'show' ? upNext(v) : v);
+}
+
+// ---------- Start ----------
+load();
+if (remote.on) startRemote();
+if (!kids.on && profiles().length > 1) openMenu("Who's watching?", profiles().map((p) => [p.name, () => { if (p.id !== profileId) switchProfile(p.id); }, p.id === profileId]));

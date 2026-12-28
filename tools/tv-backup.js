@@ -1,9 +1,10 @@
 // Saves watch history, languages, favourites, playlists and settings from the TV, or puts them back.
 //   npm run backup -- DEVICE            npm run restore -- DEVICE [file]
+//   npm run kids-off -- DEVICE          leaves kids mode and removes a forgotten PIN
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path');
 const [, , mode, device, given] = process.argv;
 const root = path.join(__dirname, '..'), dir = path.join(root, 'backups');
-const REBUILT = ['art', 'library', 'music', 'location']; // the app makes these again by itself
+const REBUILT = ['art', 'library', 'music', 'location', 'remote']; // the app makes these again by itself
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fail = (m) => { throw new Error(m); };
 if (typeof WebSocket === 'undefined') { console.error('This command needs Node.js 22 or newer.'); process.exit(1); }
@@ -47,7 +48,7 @@ async function save(tv, label = '') {
   return { file, watched: Object.entries(values).filter(([k]) => /(^|:)progress$/.test(k)).reduce((n, [, v]) => n + Object.keys(JSON.parse(v)).length, 0) };
 }
 async function main() {
-  if (!['backup', 'restore'].includes(mode) || !device) fail('Use: npm run backup -- DEVICE   or   npm run restore -- DEVICE [file]');
+  if (!['backup', 'restore', 'kids-off'].includes(mode) || !device) fail('Use: npm run backup -- DEVICE   or   npm run restore -- DEVICE [file]');
   let data, source;
   if (mode === 'restore') {
     source = given || (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^home-cinema-[\d-]+\.json$/.test(f)).sort().map((f) => path.join(dir, f)).pop() : null) || fail('No backup found in the backups folder.');
@@ -57,6 +58,11 @@ async function main() {
   try {
     if (mode === 'backup') { const s = await save(tv); console.log(`Saved ${s.watched} watched titles and your settings to\n${s.file}`); return; }
     if (await tv.run('!!playing || !audio.paused')) fail('Something is playing on the TV. Stop it first.');
+    if (mode === 'kids-off') {
+      await tv.run("(() => { const k = JSON.parse(localStorage.getItem('kids') || '{}'); localStorage.setItem('kids', JSON.stringify({ ...k, on: false, pin: '' })); if (k.on) localStorage.setItem('profile', JSON.stringify(k.from || '')); location.reload(); })()");
+      console.log('Kids mode is off and its PIN is removed.');
+      return;
+    }
     const before = await save(tv, '-before-restore');
     await tv.run(`(() => { const v = ${JSON.stringify(data.values)}, keep = ${JSON.stringify(REBUILT)}; for (const k of Object.keys(localStorage)) if (!keep.includes(k)) localStorage.removeItem(k); for (const k of Object.keys(v)) localStorage.setItem(k, v[k]); location.reload(); })()`);
     console.log(`Restored ${path.basename(source)}. What was on the TV before is in\n${before.file}`);

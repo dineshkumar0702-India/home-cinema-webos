@@ -15,7 +15,9 @@ function startMock(port) {
     if (p === '/3/search/tv') return send(200, { results: shows });
     if (/\/season\//.test(p)) return send(200, { episodes: Array.from({ length: 28 }, (_, i) => ({ episode_number: i + 1, still_path: '/still.svg' })) });
     const hit = [...movies, ...shows].find((m) => p.endsWith('/' + m.id));
-    send(hit ? 200 : 404, hit || {});
+    const more = { vote_average: 7.94, vote_count: 900, original_language: 'en', genres: [{ name: 'Action' }, { name: 'Drama' }], belongs_to_collection: hit && /^diehard|fallout/.test(hit.id) ? { id: 5, name: 'Test Collection', poster_path: '/c.svg', backdrop_path: '/c.svg' } : null,
+      credits: { crew: [{ job: 'Director', name: 'Ann Director', profile_path: '/a.svg' }], cast: [{ name: 'Bob Actor', character: 'Hero', profile_path: '/b.svg' }, { name: 'Cy Nophoto', character: 'Villain', profile_path: null }] } };
+    send(hit ? 200 : 404, hit ? { ...more, ...hit } : {});
   });
   return new Promise((ok) => server.listen(port, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${server.address().port}`, close: () => { server.closeAllConnections(); server.close(); } })));
 }
