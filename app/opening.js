@@ -1,5 +1,5 @@
 'use strict';
-// The opening: a champagne bottle pops, the letter ದಿ bursts out and leads into the home screen.
+// The opening: a champagne bottle pops, the ದಿ shield bursts out, the two-headed Gandaberunda opens its wings and leads into the home screen.
 const OPENINGS = { both: 'Logo and sound', logo: 'Logo only', off: 'Off' };
 const openingChoice = () => { const c = store.get('opening', 'both'); return OPENINGS[c] ? c : 'both'; };
 let opening = false, openingTimers = [], startSound = null;
@@ -18,6 +18,8 @@ function endOpening() {
   o.classList.add('out');
   setTimeout(() => { if (!opening) { o.hidden = true; o.className = ''; o.querySelector('.bubbles').replaceChildren(); } }, 300);
 }
+// The picture must be ready before the pop, but is never waited for longer than a second.
+const openingPicture = () => Promise.race([Promise.all([...$('opening').querySelectorAll('img')].map((i) => i.decode())), new Promise((r) => setTimeout(r, 1000))]).catch(() => {});
 function skipOpening() { stopStartSound(); endOpening(); }
 
 function playOpening() {
@@ -38,15 +40,16 @@ function playOpening() {
     if (going || !opening) return;
     going = true;
     o.classList.add('go');
-    openingTimers.push(setTimeout(endOpening, 3000));
+    openingTimers.push(setTimeout(endOpening, 3150));
   };
-  if (choice === 'logo') return go();
+  const ready = openingPicture();
+  if (choice === 'logo') return void ready.then(go);
   const s = startSound = new Audio('start.wav');
   const over = () => { if (startSound === s) stopStartSound(); go(); };
   s.onended = over; s.onerror = over;
-  s.onplaying = go; // the letter comes with the pop
-  s.play().catch(over);
-  openingTimers = [setTimeout(go, 800)]; // never wait long for the sound
+  s.onplaying = go; // the shield comes with the pop
+  ready.then(() => { if (startSound === s) s.play().catch(over); });
+  openingTimers = [setTimeout(go, 1800)]; // never wait long for the sound
 }
 function openOpening() {
   const now = openingChoice();
