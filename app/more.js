@@ -166,6 +166,23 @@ function surpriseMe() {
   if (again) focus($('detail').querySelector('[data-go=another]'));
 }
 
+// ---------- Playback speed ----------
+// Kept for the other episodes of a show. Anything else starts at normal speed.
+// The TV can stop loading a film when its speed changes, or when it is opened at another speed. A jump to the same place
+// starts it again, but only while it plays. So a new or paused video changes its speed once it plays.
+let speed = 1, speedOf = '', speedWaiting = false;
+function applySpeed() {
+  speedWaiting = false;
+  if (!playing || video.playbackRate === speed) return;
+  if (video.paused) { speedWaiting = true; return; }
+  video.playbackRate = speed;
+  if (seekTarget === null) video.currentTime = video.currentTime; // otherwise a jump is on its way already
+}
+function openSpeed() {
+  openMenu('Playback speed', [0.5, 0.75, 1, 1.25, 1.5, 2].map((x) => [x === 1 ? 'Normal' : `${x}×`, () => { speed = x; applySpeed(); drawTime(); }, x === speed]),
+    'The other episodes of a show keep this speed.');
+}
+
 // ---------- Skip intro ----------
 // Marked once by hand for a season. Seasons without a mark use the nearest marked one.
 let intro = null, introStart = null, introSkipped = false;

@@ -10,7 +10,7 @@ A Netflix / Apple TV style app that plays the movies, shows and music on your ow
 - Subtitle styles and sizes, with extra dimming in HDR movies
 - Music with album covers, shuffle, favourites and playlists
 - Profiles, so everyone at home has their own watch history and settings
-- Skip intro, and a sleep timer
+- Skip intro, playback speed, and a sleep timer
 - Surprise me, which picks a movie you have not watched
 - Cast, ratings and collections, and browsing by language or genre
 - Kids mode with a PIN
@@ -89,7 +89,7 @@ Many MKV and 4K files do not play in a computer browser. That is normal; the TV 
 
     npm run package
 
-This creates `dist/com.homecinema.nas_1.4.0_all.ipk`.
+This creates `dist/com.homecinema.nas_1.5.0_all.ipk`.
 
 ## Step 6: Prepare the TV
 
@@ -105,7 +105,7 @@ Run these one at a time. Replace `TV_IP` and `PASSPHRASE` with your own values:
 
     npx ares-setup-device --add mytv -i "host=TV_IP" -i "port=9922" -i "username=prisoner"
     npx ares-novacom --device mytv --getkey --passphrase PASSPHRASE
-    npx ares-install --device mytv dist/com.homecinema.nas_1.4.0_all.ipk
+    npx ares-install --device mytv dist/com.homecinema.nas_1.5.0_all.ipk
     npx ares-launch --device mytv com.homecinema.nas
 
 Home Cinema opens on the TV and stays in its list of apps. You can now turn Key Server off.
@@ -124,6 +124,7 @@ The TV **removes the app when the Developer Mode session runs out**. Open the De
 | Pause, skip, start over, or set the sleep timer | Press **Up** while a video plays |
 | Let the app pick a movie | Choose **Surprise me** on the home screen |
 | Skip a show's intro | In one episode, press **Up**, choose **Intro** when the intro starts, and again when it ends. The other episodes then show **Skip intro**; press **OK** |
+| Play slower or faster | Press **Up**, then choose **Speed**. The other episodes of a show keep it |
 | Fix subtitles that come too early or late | Press **Down**, then choose **Timing** |
 | Keep a movie or show for later | Open it, then choose **Watch Later**. It leaves the list when you have watched it |
 | Mark as watched, change a wrong poster, or tidy Continue Watching | Open the movie or show, then choose **More** |

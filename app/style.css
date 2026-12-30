@@ -249,7 +249,8 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: #08090
 :root:is([lang="kn"], [lang="te"]) #detail .buttons { gap: 16px; }
 :root:is([lang="kn"], [lang="te"]) #detail .buttons .btn { font-size: 31px; padding: 22px 28px 14px; }
 :root:is([lang="kn"], [lang="te"]) .top .btn { font-size: 30px; padding: 16px 26px 8px; }
-:root:is([lang="kn"], [lang="te"]) #playbar .btn { font-size: 27px; padding: 17px 18px 11px; }
+:root:is([lang="kn"], [lang="te"]) #playbar .btn { font-size: 26px; padding: 17px 13px 11px; }
+:root:is([lang="kn"], [lang="te"]) #playbar { gap: 10px; }
 :root:is([lang="kn"], [lang="te"]) .controls .btn { font-size: 28px; padding: 20px 20px 13px; }
 :root:is([lang="kn"], [lang="te"]) :is(.row h2, .grouphead) { font-size: 40px; }
 :root:is([lang="kn"], [lang="te"]) :is(.opt, .season) { font-size: 32px; }

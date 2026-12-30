@@ -436,6 +436,8 @@ function play(v, at) {
   showScreen('player');
   if (!menuOpen()) focused = null;
   audioPending = true;
+  if (speedOf !== showOf(v).key) { speed = 1; speedOf = showOf(v).key; }
+  speedWaiting = speed !== 1;
   video.src = v.url;
   loadSubtitleTracks(v);
   watchLoading();
@@ -467,7 +469,7 @@ function stopPlayer() {
 }
 // Buttons for the pointer. With the arrow keys, Up reaches them.
 const playbar = $('playbar'), onBar = () => screen === 'player' && !!focused && playbar.contains(focused);
-for (const [id, label, action] of [['pBack', '−10 s', () => seek(-10)], ['pPlay', '', () => toggle()], ['pForward', '+10 s', () => seek(10)], ['pStart', 'Start over', () => { clearTimeout(seekTimer); seekTarget = null; introSkipped = false; video.currentTime = 0; showOsd(); }], ['pStop', 'Stop', () => stopPlayer()], ['pSleep', 'Sleep timer', () => openSleep()], ['pIntro', 'Intro', () => openIntro()], ['pTracks', 'Audio & subtitles', () => openTracks()]]) {
+for (const [id, label, action] of [['pBack', '−10 s', () => seek(-10)], ['pPlay', '', () => toggle()], ['pForward', '+10 s', () => seek(10)], ['pStart', 'Start over', () => { clearTimeout(seekTimer); seekTarget = null; introSkipped = false; video.currentTime = 0; showOsd(); }], ['pStop', 'Stop', () => stopPlayer()], ['pSleep', 'Sleep timer', () => openSleep()], ['pSpeed', 'Speed', () => openSpeed()], ['pIntro', 'Intro', () => openIntro()], ['pTracks', 'Audio & subtitles', () => openTracks()]]) {
   const b = button(label, action);
   b.id = id;
   b._label = label;
@@ -487,6 +489,7 @@ function drawTime() {
   $('hint').textContent = _(video.paused ? 'Paused' : audioCount() || subs.tracks.length ? '▲ Controls   ▼ Audio & subtitles' : '▲ Controls');
   $('pPlay').textContent = _(video.paused ? '▶  Play' : '❚❚  Pause');
   $('pSleep').textContent = _(sleepLabel());
+  $('pSpeed').textContent = _(`Speed ${speed}×`);
   $('pTracks').hidden = !(audioCount() || subs.tracks.length);
   $('pIntro').hidden = !playing || playing.kind !== 'episode';
   drawIntro();
@@ -707,6 +710,7 @@ video.addEventListener('timeupdate', () => {
   drawTime();
   if (playing && Date.now() - lastSave > 5000) { lastSave = Date.now(); saveProgress(playing, video.currentTime, video.duration); }
 });
+['playing', 'seeked'].forEach((e) => video.addEventListener(e, () => { if (speedWaiting && !video.seeking && !video.paused) applySpeed(); }));
 ['waiting', 'seeking'].forEach((e) => video.addEventListener(e, () => { $('spinner').hidden = false; watchLoading(); }));
 ['playing', 'seeked', 'canplay'].forEach((e) => video.addEventListener(e, () => { $('spinner').hidden = true; }));
 video.addEventListener('play', showOsd);
