@@ -1,6 +1,6 @@
 // Makes app/start.wav, the sound played when the app opens: a champagne bottle. The cork pops, the gas rushes out, the bubbles settle.
 const fs = require('fs'), path = require('path');
-const RATE = 44100, SECONDS = 3, N = Math.round(RATE * SECONDS), TAU = Math.PI * 2, POP = 0.12;
+const RATE = 44100, SECONDS = 5.2, N = Math.round(RATE * SECONDS), TAU = Math.PI * 2, POP = 0.12;
 const dry = [new Float64Array(N), new Float64Array(N)];
 let seed = 20261230; // the same "random" numbers every time, so the file can be made again
 const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
@@ -38,12 +38,12 @@ noise(POP, 700, 9000, (t) => 1.6 * Math.exp(-t / 0.004));
 // The gas: a rush that falls away
 noise(POP + 0.012, 1400, 8000, (t) => 0.42 * Math.min(1, t / 0.02) * Math.exp(-t / 0.16));
 // The foam: a soft hiss that swells and settles
-noise(POP + 0.1, 3500, 13000, (t) => 0.26 * (1 - Math.exp(-t / 0.15)) * Math.exp(-t / 0.75));
+noise(POP + 0.1, 3500, 13000, (t) => 0.26 * (1 - Math.exp(-t / 0.15)) * Math.exp(-t / 1.3));
 // The bubbles: hundreds of tiny ticks, fewer and fewer
 for (let t = POP + 0.12; t < SECONDS - 0.15;) {
   const age = t - POP, pitch = 1800 * 4 ** random();
-  tone(t, pitch, pitch * 1.25, 0.004, (0.05 + 0.18 * random() ** 3) * Math.exp(-age / 1.6), 0.002 + 0.004 * random(), 0.1 + 0.8 * random(), 0.0003);
-  t += -Math.log(1 - random()) / (30 + 330 * Math.exp(-age / 0.7));
+  tone(t, pitch, pitch * 1.25, 0.004, (0.05 + 0.18 * random() ** 3) * Math.exp(-age / 2.8), 0.002 + 0.004 * random(), 0.1 + 0.8 * random(), 0.0003);
+  t += -Math.log(1 - random()) / (30 + 330 * Math.exp(-age / 1.2));
 }
 
 // A small room
@@ -62,7 +62,7 @@ function room(input, shift) {
   return out;
 }
 const wet = [room(dry[0], 0), room(dry[1], 1.1)];
-const mix = dry.map((d, c) => d.map((v, i) => (v + wet[c][i] * 0.3) * Math.min(1, (N - 1 - i) / (0.8 * RATE)) ** 1.5));
+const mix = dry.map((d, c) => d.map((v, i) => (v + wet[c][i] * 0.3) * Math.min(1, (N - 1 - i) / (1.8 * RATE)) ** 1.5));
 // The pop is far louder than the fizz; rounding off its tip lets both be heard at the same volume setting.
 const round = mix.map((m) => m.map((v) => Math.tanh(v * 1.5)));
 const peak = round.reduce((a, m) => m.reduce((b, v) => Math.max(b, Math.abs(v)), a), 0);

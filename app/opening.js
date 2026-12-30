@@ -10,16 +10,19 @@ function stopStartSound() {
   startSound = null;
   s.pause(); s.removeAttribute('src'); s.load(); // the TV has one player; leave it free for films and music
 }
-function endOpening() {
+function endOpening(slowly) {
   if (!opening) return;
   opening = false;
   openingTimers.forEach(clearTimeout);
   const o = $('opening');
   o.classList.add('out');
-  setTimeout(() => { if (!opening) { o.hidden = true; o.className = ''; o.querySelector('.bubbles').replaceChildren(); } }, 300);
+  if (slowly) o.classList.add('slowly');
+  setTimeout(() => { if (!opening) { o.hidden = true; o.className = ''; o.querySelector('.bubbles').replaceChildren(); } }, slowly ? 950 : 300);
 }
-// The picture must be ready before the pop, but is never waited for longer than a second.
-const openingPicture = () => Promise.race([Promise.all([...$('opening').querySelectorAll('img')].map((i) => i.decode())), new Promise((r) => setTimeout(r, 1000))]).catch(() => {});
+// The pictures must be ready, and drawn once, before the pop, but are never waited for longer than 1.3 seconds.
+// Right after a start the TV needs the quarter second to load them; without it the pop stops for a moment.
+const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+const openingPicture = () => Promise.race([Promise.all([...$('opening').querySelectorAll('img')].map((i) => i.decode())).then(nextFrame).then(nextFrame).then(() => new Promise((r) => setTimeout(r, 250))), new Promise((r) => setTimeout(r, 1300))]).catch(() => {});
 function skipOpening() { stopStartSound(); endOpening(); }
 
 function playOpening() {
@@ -29,10 +32,11 @@ function playOpening() {
   if (choice === 'off') { opening = false; o.hidden = true; return; }
   opening = true;
   o.className = '';
+  o.hidden = true; void o.offsetWidth; // back to the first moment, also in the middle of a run
   o.hidden = false;
-  o.querySelector('.bubbles').replaceChildren(...Array.from({ length: 46 }, () => {
-    const b = el(''), size = 8 + 26 * Math.random() ** 2;
-    b.style.cssText = `left:${8 + 84 * Math.random()}%;width:${size}px;height:${size}px;--drift:${Math.round(120 * Math.random() - 60)}px;--rise:${Math.round(-600 - 700 * Math.random())}px;animation-delay:${(0.15 + 1.3 * Math.random()).toFixed(2)}s;animation-duration:${(1.2 + 1.1 * Math.random()).toFixed(2)}s`;
+  o.querySelector('.bubbles').replaceChildren(...Array.from({ length: 34 }, () => {
+    const b = el(''), size = 10 + 26 * Math.random() ** 2;
+    b.style.cssText = `left:${8 + 84 * Math.random()}%;width:${size}px;height:${size}px;--drift:${Math.round(120 * Math.random() - 60)}px;--rise:${Math.round(-600 - 700 * Math.random())}px;animation-delay:${(0.2 + 2.3 * Math.random()).toFixed(2)}s;animation-duration:${(2.2 + 1.4 * Math.random()).toFixed(2)}s`;
     return b;
   }));
   let going = false;
@@ -40,7 +44,7 @@ function playOpening() {
     if (going || !opening) return;
     going = true;
     o.classList.add('go');
-    openingTimers.push(setTimeout(endOpening, 3150));
+    openingTimers.push(setTimeout(() => endOpening(true), 4750));
   };
   const ready = openingPicture();
   if (choice === 'logo') return void ready.then(go);
@@ -49,7 +53,7 @@ function playOpening() {
   s.onended = over; s.onerror = over;
   s.onplaying = go; // the shield comes with the pop
   ready.then(() => { if (startSound === s) s.play().catch(over); });
-  openingTimers = [setTimeout(go, 1800)]; // never wait long for the sound
+  openingTimers = [setTimeout(go, 2100)]; // never wait long for the sound
 }
 function openOpening() {
   const now = openingChoice();
