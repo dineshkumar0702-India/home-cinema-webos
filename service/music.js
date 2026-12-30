@@ -1,4 +1,4 @@
-// Reads the music list from the NAS and tidies the names. Nothing here goes online.
+// Reads the music list from the NAS and tidies the names. Nothing here goes online; lyrics.js does, when it is turned on.
 const { readRange } = require('./mkv');
 const SITE = /[([]?\s*(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+\.(?:com|in|info|net|dev|org|cc|co)\b\s*[)\]]?/gi;
 const RECORDINGS = /^(sound|voice|call|phone)?[ _-]*record(s|er|ing|ings|ed)?$/i;
@@ -114,6 +114,15 @@ function cutText(kind, b, from) { // a text that ends with a zero, and where the
   while (z + 1 < b.length && (b[z] || b[z + 1])) z += 2;
   return [textOf(kind, b.subarray(from, z)), z + 2];
 }
+function linesFromText(text) { // with "[01:23.45]" before a line when it is timed
+  const lines = [];
+  for (const raw of text.split(/\r\n|\r|\n/)) {
+    const times = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)], words = raw.replace(/\[[^\]]*\d[^\]]*\]/g, '').trim();
+    if (times.length) for (const t of times) lines.push({ at: +t[1] * 60 + +t[2], text: words });
+    else lines.push({ text: raw.trim() });
+  }
+  return lines.some((l) => l.at !== undefined) ? lines.filter((l) => l.at !== undefined).sort((x, y) => x.at - y.at) : lines;
+}
 function lyricsFromTag(tag) {
   const frames = framesOf(tag);
   for (const { id, body } of frames) if ((id === 'SYLT' || id === 'SLT') && body[4] === 2) {
@@ -130,14 +139,9 @@ function lyricsFromTag(tag) {
   for (const { id, body } of frames) if (id === 'USLT' || id === 'ULT') {
     const text = textOf(body[0], body.subarray(cutText(body[0], body, 4)[1])).replace(/\0/g, '');
     if (text.replace(SITE, '').trim().length < 60) continue; // often only a website's advert
-    const lines = [];
-    for (const raw of text.split(/\r\n|\r|\n/)) {
-      const times = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)], words = raw.replace(/\[[^\]]*\d[^\]]*\]/g, '').trim();
-      if (times.length) for (const t of times) lines.push({ at: +t[1] * 60 + +t[2], text: words });
-      else lines.push({ text: raw.trim() });
-    }
+    const lines = linesFromText(text);
     if (lines.filter((l) => l.text).length < 4) continue; // one long line is an advert as well
-    return lines.some((l) => l.at !== undefined) ? lines.filter((l) => l.at !== undefined).sort((x, y) => x.at - y.at) : lines;
+    return lines;
   }
   return [];
 }
@@ -145,4 +149,4 @@ async function readLyrics(url) {
   const tag = await readTag(url, 1500000);
   return tag ? lyricsFromTag(tag) : [];
 }
-module.exports = { buildMusic, readCover, readLyrics, coverFromTag, lyricsFromTag, tidy };
+module.exports = { buildMusic, readCover, readLyrics, coverFromTag, lyricsFromTag, linesFromText, tidy };

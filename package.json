@@ -1,6 +1,6 @@
 {
   "name": "home-cinema-webos",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "private": true,
   "license": "MIT",
   "engines": {
@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "node tools/dev-server.js",
-    "test": "node --test test/library.test.js test/artwork.test.js test/subtitles.test.js test/music.test.js test/remote.test.js",
+    "test": "node --test test/library.test.js test/artwork.test.js test/subtitles.test.js test/music.test.js test/lyrics.test.js test/remote.test.js",
     "package": "ares-package --no-minify app service -o dist",
     "backup": "node tools/tv-backup.js backup",
     "restore": "node tools/tv-backup.js restore",

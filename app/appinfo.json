@@ -1,6 +1,6 @@
 {
   "id": "com.homecinema.nas",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "vendor": "Home",
   "type": "web",
   "main": "index.html",

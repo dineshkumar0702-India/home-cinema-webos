@@ -411,8 +411,10 @@ function move(code) {
   if (!focused || !focused.isConnected) return focus(layer().querySelector('.f'));
   const r = focused.closest('[data-row]');
   if (code === KEY.LEFT || code === KEY.RIGHT) {
-    const next = code === KEY.LEFT ? focused.previousElementSibling : focused.nextElementSibling;
-    return next && next.classList.contains('f') && !next.hidden ? focus(next) : undefined;
+    const side = code === KEY.LEFT ? 'previousElementSibling' : 'nextElementSibling';
+    let next = focused[side];
+    while (next && next.hidden) next = next[side];
+    return next && next.classList.contains('f') ? focus(next) : undefined;
   }
   const target = rows[rows.indexOf(r) + (code === KEY.DOWN ? 1 : -1)];
   if (target && target.classList.contains('tiles') && r.classList.contains('tiles')) return focus(target.children[Math.min([...r.children].indexOf(focused), target.children.length - 1)]);

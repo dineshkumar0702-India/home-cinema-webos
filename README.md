@@ -9,6 +9,7 @@ A Netflix / Apple TV style app that plays the movies, shows and music on your ow
 - Audio track and subtitle selection, remembered for each movie or show
 - Subtitle styles and sizes, with extra dimming in HDR movies
 - Music with album covers, shuffle, favourites and playlists
+- Lyrics that follow the song, in its own script when available (optional, from LRCLIB)
 - Profiles, so everyone at home has their own watch history and settings
 - Skip intro, playback speed, and a sleep timer
 - A connection check that shows whether your network is fast enough for your videos
@@ -75,7 +76,7 @@ Without this step the app works, but shows titles instead of posters.
 
 > **Keep your key private.** Git ignores this file, so it is not uploaded with your code. The key **is** stored inside the `.ipk` file you build in step 5, so do not share that file.
 
-Movie and show titles are sent to TMDB to find posters, cast and ratings. So is a name you type under **Change the poster**. Music names are never sent anywhere.
+Movie and show titles are sent to TMDB to find posters, cast and ratings. So is a name you type under **Change the poster**. Music names are sent only if you turn on **Online lyrics**: then the title, singer and album of the song you play go to [lrclib.net](https://lrclib.net). Voice and call recordings are never sent.
 
 ## Step 4: Try it on your computer
 
@@ -91,7 +92,7 @@ Many MKV and 4K files do not play in a computer browser. That is normal; the TV 
 
     npm run package
 
-This creates `dist/com.homecinema.nas_1.9.1_all.ipk`.
+This creates `dist/com.homecinema.nas_1.10.0_all.ipk`.
 
 ## Step 6: Prepare the TV
 
@@ -107,7 +108,7 @@ Run these one at a time. Replace `TV_IP` and `PASSPHRASE` with your own values:
 
     npx ares-setup-device --add mytv -i "host=TV_IP" -i "port=9922" -i "username=prisoner"
     npx ares-novacom --device mytv --getkey --passphrase PASSPHRASE
-    npx ares-install --device mytv dist/com.homecinema.nas_1.9.1_all.ipk
+    npx ares-install --device mytv dist/com.homecinema.nas_1.10.0_all.ipk
     npx ares-launch --device mytv com.homecinema.nas
 
 Home Cinema opens on the TV and stays in its list of apps. You can now turn Key Server off.
@@ -145,7 +146,7 @@ Files are recognised by name. Names like `Movie Name 2010.mkv` and `Show Name S0
 
 Albums are grouped by the language in their genre tag; the rest are under More Music. Files that look like voice or call recordings are left out on purpose.
 
-Lyrics appear on the Now playing screen when they are stored inside the song file (ID3 lyrics in MP3 files).
+Lyrics stored inside the song file (ID3 lyrics in MP3 files) appear on the Now playing screen. For other songs, press **Lyrics** there and choose **Yes, find lyrics** to look them up on lrclib.net, in the song's own script when there is one. Not every song is found. If the words belong to another song, press **Wrong lyrics**. To turn this off, use **Settings > Online lyrics**.
 
 ### Kids mode
 
@@ -203,6 +204,6 @@ Download the new version (keep your `service/tmdb-key.txt`), then run `npm insta
 
 ## Credits and license
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. Not affiliated with LG, Western Digital, Netflix or Apple.
+This product uses the TMDB API but is not endorsed or certified by TMDB. Lyrics come from [LRCLIB](https://lrclib.net) and belong to their owners. Not affiliated with LG, Western Digital, Netflix or Apple.
 
 [MIT License](LICENSE)

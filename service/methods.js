@@ -1,6 +1,7 @@
 // Everything the app can ask for. Used by the TV service and by the PC preview.
 const { loadLibrary, loadMusic } = require('./library');
 const { readCover, readLyrics } = require('./music');
+const { findLyrics } = require('./lyrics');
 const { loadArtwork, searchArtwork } = require('./artwork');
 const { measure } = require('./mkv');
 const remote = require('./remote');
@@ -11,6 +12,7 @@ module.exports = {
   music: (p) => loadMusic({ location: p.location }),
   cover: (p) => readCover(p.urls),
   lyrics: async (p) => ({ lines: await readLyrics(p.url) }),
+  lyricsOnline: (p) => findLyrics(p),
   artwork: (p) => loadArtwork(p.items),
   artworkSearch: async (p) => ({ found: await searchArtwork(p.title, p.kind) }),
   subtitleTracks: async (p) => ({ tracks: await listTracks(p.url), audio: await listAudio(p.url), hdr: await isHdr(p.url) }),

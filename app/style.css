@@ -241,7 +241,6 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: #08090
 .reading .words { display: block; }
 .reading .cover.huge { display: none; }
 .reading .stage { gap: 70px; }
-.reading #mAlbum { display: none; }
 .reading .controls { flex-wrap: wrap; }
 @starting-style { #nextUp { opacity: 0; transform: translateX(40px); } }
 /* Indian scripts are taller and their words longer. */

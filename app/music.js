@@ -210,7 +210,7 @@ function openNow() {
   const control = (id, label, action) => { const x = focusable(el('btn', _(label)), action); x.id = id; return x; };
   c.append(control('mPrev', 'Previous', () => skip(-1)), control('mPlay', '', toggleMusic), control('mNext', 'Next', () => skip(1)),
     control('mRepeat', '', () => { repeat = !repeat; store.set('repeat', repeat); drawNow(); }));
-  c2.append(control('mFavourite', '', () => { toggleFavourite(queue[at]); drawNow(); }), control('mPlaylist', 'Add to playlist', () => openPlaylists(queue[at])), control('mSleep', '', () => openSleep()), control('mAlbum', 'Album', () => { if (queue[at]) openAlbum(queue[at].album, queue[at].url); }), control('mLyrics', 'Lyrics', () => { lyricsShown = !lyricsShown; drawLyrics(); }));
+  c2.append(control('mFavourite', '', () => { toggleFavourite(queue[at]); drawNow(); }), control('mPlaylist', 'Add to playlist', () => openPlaylists(queue[at])), control('mSleep', '', () => openSleep()), control('mAlbum', 'Album', () => { if (queue[at]) openAlbum(queue[at].album, queue[at].url); }), control('mLyrics', 'Lyrics', () => pressLyrics()), control('mWrong', 'Wrong lyrics', () => wrongLyrics()));
   line.append(el(''));
   info.append(el('count'), el('', '', 'h1'), el('meta'), line, el('times'), c, c2);
   const stage = el('stage');

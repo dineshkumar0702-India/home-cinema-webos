@@ -315,28 +315,84 @@ function renameAlbum(a) {
   if (a.title === a.fileName) return ask();
   openMenu(a.title, [['Change the name', ask], [`Use the name in the files: ${a.fileName}`, () => save('')]]);
 }
-let lyricsShown = false, lyrics = [], lyricsOf = '';
-async function loadLyrics(t) {
+// Lyrics in the song file come first. Others are looked up on lrclib.net, only after someone has said yes to that.
+let lyricsShown = false, lyrics = [], lyricsOf = '', lyricsId = 0;
+const onlineLyrics = () => store.get('onlineLyrics', 'ask');
+const lyricsKey = (t) => `lyrics|${t.album.key}|${t.title}|${Math.round(t.duration || 0)}`;
+async function loadLyrics(t, asked) {
   if (lyricsOf === t.url) return drawLyrics();
-  lyricsOf = t.url; lyrics = [];
+  lyricsOf = t.url; lyrics = []; lyricsId = 0;
   drawLyrics();
   if (t.album.demo) return;
+  const here = () => lyricsOf === t.url;
   try {
     const r = await callService('lyrics', { url: t.url });
-    if (lyricsOf !== t.url) return;
+    if (!here()) return;
     lyrics = r.lines || [];
-    drawLyrics();
   } catch (e) { /* the song still plays */ }
+  if (here() && !lyrics.length && onlineLyrics() === 'on') {
+    if (!asked) await new Promise((ok) => setTimeout(ok, 1200)); // songs that are skipped are not looked up
+    if (here()) await findOnline(t, here, asked);
+  }
+  if (here()) drawLyrics();
+}
+async function findOnline(t, here, asked) {
+  const key = lyricsKey(t);
+  let saved = await dbDo('readonly', (s) => s.get(key)), problem = '';
+  if (!saved || (!saved.lines.length && (asked || Date.now() - saved.at > 2592e6))) { // songs not found are tried again after a month
+    const not = (saved && saved.not) || [];
+    try {
+      const r = await callService('lyricsOnline', { title: t.title, artist: t.artist, album: t.album.fileName || t.album.title, language: t.album.language, duration: t.duration, not });
+      if (!r.returnValue) throw new Error(r.errorText);
+      saved = { lines: r.lines, id: r.id, not, at: Date.now() };
+      dbDo('readwrite', (s) => s.put(saved, key));
+    } catch (e) { problem = e.message; }
+  }
+  if (!here() || onlineLyrics() !== 'on') return;
+  lyrics = (saved && saved.lines) || [];
+  lyricsId = lyrics.length ? saved.id : 0;
+  if (asked && lyrics.length) $('toast').hidden = true;
+  else if (asked) toast(problem ? 'The lyrics service did not answer. Try again later.' : asked === 'other' ? 'No other lyrics found' : 'No lyrics found for this song');
+}
+async function wrongLyrics() { // forget these and look for others
+  const t = queue[at], id = lyricsId;
+  if (!t || !id) return;
+  const saved = await dbDo('readonly', (s) => s.get(lyricsKey(t)));
+  await dbDo('readwrite', (s) => s.put({ lines: [], not: [...((saved && saved.not) || []), id], at: Date.now() }, lyricsKey(t)));
+  toast('Looking for other lyrics…');
+  lyricsOf = '';
+  if (queue[at] === t) loadLyrics(t, 'other');
+}
+const LYRICS_NOTE = 'The title, singer and album of the song you play are sent to lrclib.net. Your recordings are never sent.';
+function setOnlineLyrics(choice, asked) {
+  store.set('onlineLyrics', choice);
+  lyricsOf = '';
+  if (asked && choice === 'on') { lyricsShown = true; toast('Looking for lyrics…'); }
+  if (queue[at]) loadLyrics(queue[at], asked && choice === 'on' ? 'first' : '');
+}
+function openOnlineLyrics() {
+  const now = onlineLyrics();
+  openMenu('Online lyrics', [['On', () => setOnlineLyrics('on'), now === 'on'], ['Off', () => setOnlineLyrics('off'), now !== 'on']], LYRICS_NOTE);
+}
+function pressLyrics() {
+  if (!lyrics.length) return openMenu('Find lyrics online?', [['Yes, find lyrics', () => setOnlineLyrics('on', true)], ['No', () => setOnlineLyrics('off')]], LYRICS_NOTE);
+  lyricsShown = !lyricsShown;
+  drawLyrics();
 }
 function drawLyrics() {
   const box = $('nowPlaying').querySelector('.words');
   if (screen !== 'now' || !box) return;
-  $('mLyrics').hidden = !lyrics.length;
-  if ($('mLyrics').hidden && focused === $('mLyrics')) focus($('mAlbum'));
-  $('mLyrics').textContent = _(lyricsShown ? 'Hide lyrics' : 'Lyrics');
-  $('nowPlaying').classList.toggle('reading', lyricsShown && lyrics.length > 0);
-  if (box._of === lyricsOf + lyrics.length) return;
-  box._of = lyricsOf + lyrics.length;
+  const reading = lyricsShown && lyrics.length > 0;
+  $('mLyrics').hidden = !lyrics.length && (onlineLyrics() !== 'ask' || !!(queue[at] && queue[at].album.demo));
+  $('mAlbum').hidden = reading;
+  $('mWrong').hidden = !reading || !lyricsId;
+  if (focused && focused.hidden && $('nowPlaying').contains(focused)) focus($(focused === $('mLyrics') || $('mLyrics').hidden ? 'mAlbum' : 'mLyrics'));
+  $('mLyrics').textContent = _(reading ? 'Hide lyrics' : 'Lyrics');
+  $('nowPlaying').classList.toggle('reading', reading);
+  const shown = lyricsOf + lyrics.length + '|' + lyricsId;
+  if (box._of === shown) return;
+  box._of = shown;
+  box._line = null;
   box.replaceChildren(...lyrics.map((l) => el('', l.text || ' ')));
   glide(box, 'scrollTop', 0, true);
 }
@@ -354,7 +410,7 @@ function followLyrics(duration) {
 
 // ---------- Settings ----------
 function openSettings() {
-  openMenu('Settings', [['Menu language', openLanguages], ['Kids mode', openKids], ['Opening', () => openOpening()], ['Phone remote', openRemote], ...(demo ? [] : [['Connection check', () => openConnection()]]), ...(window.DEMO ? [] : [['Developer Mode', () => openDevMode()]])]);
+  openMenu('Settings', [['Menu language', openLanguages], ['Kids mode', openKids], ['Opening', () => openOpening()], ...(demo ? [] : [['Online lyrics', () => openOnlineLyrics()]]), ['Phone remote', openRemote], ...(demo ? [] : [['Connection check', () => openConnection()]]), ...(window.DEMO ? [] : [['Developer Mode', () => openDevMode()]])]);
 }
 function openLanguages() {
   openMenu('Menu language', Object.keys(LANGUAGES).map((id) => [LANGUAGES[id], () => {
