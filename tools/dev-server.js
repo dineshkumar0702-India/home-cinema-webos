@@ -3,7 +3,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 process.env.REMOTE_HOST = process.env.REMOTE_HOST || '127.0.0.1'; // the phone page also stays on this computer
 const methods = require('../service/methods');
 const root = path.join(__dirname, '..', 'app');
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.wav': 'audio/wav', '.json': 'application/json' };
 http.createServer(async (req, res) => {
   const p = new URL(req.url, 'http://localhost').pathname;
   if (p.startsWith('/api/')) {

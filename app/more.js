@@ -328,7 +328,7 @@ function followLyrics(duration) {
 
 // ---------- Settings ----------
 function openSettings() {
-  openMenu('Settings', [['Menu language', openLanguages], ['Kids mode', openKids], ['Phone remote', openRemote], ...(demo ? [] : [['Connection check', () => openConnection()]]), ...(window.DEMO ? [] : [['Developer Mode', () => openDevMode()]])]);
+  openMenu('Settings', [['Menu language', openLanguages], ['Kids mode', openKids], ['Opening', () => openOpening()], ['Phone remote', openRemote], ...(demo ? [] : [['Connection check', () => openConnection()]]), ...(window.DEMO ? [] : [['Developer Mode', () => openDevMode()]])]);
 }
 function openLanguages() {
   openMenu('Menu language', Object.keys(LANGUAGES).map((id) => [LANGUAGES[id], () => {
