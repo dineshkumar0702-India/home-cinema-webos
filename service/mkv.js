@@ -16,6 +16,22 @@ function readRange(url, start, end) { // end is inclusive
   });
 }
 
+// How much of a file arrives in a given time, from a random place so the NAS cannot answer from memory.
+function measure(url, size, ms) {
+  return new Promise((resolve) => {
+    const from = Math.floor(Math.random() * Math.max(0, (size || 0) - 4e8)), started = Date.now();
+    let bytes = 0, over = false;
+    const done = () => { if (over) return; over = true; clearTimeout(timer); req.destroy(); resolve({ bytes, ms: Math.max(1, Date.now() - started) }); };
+    const timer = setTimeout(done, Math.min(5000, ms || 2000));
+    const req = http.get(url, { headers: { Range: `bytes=${from}-${from + 4e8}` } }, (res) => {
+      if (res.statusCode !== 206 && res.statusCode !== 200) return done();
+      res.on('data', (c) => { bytes += c.length; });
+      res.on('end', done); res.on('error', done);
+    });
+    req.on('error', done);
+  });
+}
+
 // Reads one element header. size is null for "unknown size"; returns null if the buffer is too short.
 function element(b, p) {
   if (p >= b.length || !b[p]) return null;
@@ -142,4 +158,4 @@ async function readIndex(url) {
   const cues = at[0x1c53bb6b] ? await readElement(url, at[0x1c53bb6b], 0x1c53bb6b) : null;
   return { base: segment.data, scale, tracks: tracks || [], cues: cues ? parseCues(cues) : [] };
 }
-module.exports = { hevcIsHdr, readRange, element, children, uint, text, readIndex };
+module.exports = { hevcIsHdr, measure, readRange, element, children, uint, text, readIndex };

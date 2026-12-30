@@ -46,22 +46,36 @@ function filters() {
     ...kinds((a) => (a.language ? [a.language] : []), (k) => languageName(k, menuLanguage)).map(([k, label]) => ({ id: 'l:' + k, label, list: all.filter((v) => artFor(v).language === k) })),
     ...kinds((a) => a.genres || [], genreName).map(([k, label]) => ({ id: 'g:' + k, label, list: all.filter((v) => (artFor(v).genres || []).includes(k)) }))];
 }
+const SORTS = { year: 'Year', name: 'Name', rating: 'Rating', added: 'Newest on the NAS' };
+const browseSort = () => { const s = store.get('browseSort', 'year'); return SORTS[s] ? s : 'year'; };
+function sorted(list) {
+  const by = browseSort(), added = (v) => (v.episodes ? Math.max(...v.episodes.map((e) => e.added || 0)) : v.added || 0);
+  if (by === 'year') return list; // the lists come this way
+  if (by === 'name') return [...list].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
+  const value = by === 'rating' ? (v) => Number(artFor(v).rating) || 0 : added;
+  return [...list].sort((a, b) => value(b) - value(a));
+}
+function openSort() {
+  openMenu('Sort by', Object.keys(SORTS).map((id) => [SORTS[id], () => { store.set('browseSort', id); openBrowse(browseFilter); focus($('browse').querySelector('[data-go=sort]')); }, id === browseSort()]));
+}
 function openBrowse(filter = 'all', key) {
-  const b = $('browse'), head = el('musichead'), strip = el('strip chips'), holder = el(''), all = filters();
-  head.append(el('', _('Browse'), 'h1'));
+  const b = $('browse'), head = el('musichead'), strip = el('strip chips'), holder = el(''), all = filters(), sortRow = el('buttons');
+  sortRow.dataset.row = 'musictop';
+  sortRow.append(button(`Sort: ${SORTS[browseSort()]}`, () => openSort(), 'sort'));
+  head.append(el('', _('Browse'), 'h1'), sortRow);
   strip.dataset.row = 'filters';
   const select = (f) => {
     browseFilter = f.id;
     for (const c of strip.children) c.classList.toggle('sel', c._filter === f);
-    const posters = f.list.some((v) => artFor(v).poster), wide = posters ? 6 : 4;
+    const list = sorted(f.list), posters = list.some((v) => artFor(v).poster), wide = posters ? 6 : 4;
     holder.replaceChildren();
-    for (let i = 0; i < f.list.length; i += wide) {
+    for (let i = 0; i < list.length; i += wide) {
       const r = el('tiles');
       r.dataset.row = 'tiles';
-      r.append(...f.list.slice(i, i + wide).map((v) => card(v, v.kind === 'show' ? `${v.episodes.length} episodes` : captionOf(v), () => openDetail(v), posters)));
+      r.append(...list.slice(i, i + wide).map((v) => card(v, v.kind === 'show' ? `${v.episodes.length} episodes` : captionOf(v), () => openDetail(v), posters)));
       holder.append(r);
     }
-    if (!f.list.length) holder.append(el('credit', _('Nothing here')));
+    if (!list.length) holder.append(el('credit', _('Nothing here')));
   };
   for (const f of all) {
     const c = focusable(el('season', f.label), () => select(f));
@@ -314,7 +328,7 @@ function followLyrics(duration) {
 
 // ---------- Settings ----------
 function openSettings() {
-  openMenu('Settings', [['Menu language', openLanguages], ['Kids mode', openKids], ['Phone remote', openRemote], ...(window.DEMO ? [] : [['Developer Mode', () => openDevMode()]])]);
+  openMenu('Settings', [['Menu language', openLanguages], ['Kids mode', openKids], ['Phone remote', openRemote], ...(demo ? [] : [['Connection check', () => openConnection()]]), ...(window.DEMO ? [] : [['Developer Mode', () => openDevMode()]])]);
 }
 function openLanguages() {
   openMenu('Menu language', Object.keys(LANGUAGES).map((id) => [LANGUAGES[id], () => {
@@ -323,6 +337,51 @@ function openLanguages() {
     goHome(null, '.top [data-go=settings]');
   }, id === menuLanguage]), 'Movie names and descriptions stay as they are.');
 }
+
+// ---------- Connection check ----------
+const needOf = (v) => (v.size > 0 && v.duration > 0 ? (v.size * 8) / v.duration / 1e6 : 0); // Mbit/s on average
+let checkRun = 0;
+async function openConnection() {
+  const all = [...allLib.movies, ...allLib.shows.flatMap((s) => s.episodes), ...allLib.clips].filter((v) => !v.incomplete && needOf(v));
+  if (!all.length) return toast('No videos found');
+  const run = ++checkRun, big = all.reduce((a, b) => (b.size > a.size ? b : a)), speeds = [], ROUNDS = 20;
+  const shown = el('query', '…'), bars = el('bars'), note = el('note', _('Measuring for 40 seconds. Leave this open.'), 'p');
+  const option = (label, action) => { const r = el(''); r.dataset.row = 'opt'; r.append(focusable(el('opt', _(label)), action)); return r; };
+  const done = option('Done', closeMenu);
+  menuType = null;
+  showPanel([el('', _('Connection check'), 'h2'), shown, bars, note, done]);
+  const here = () => run === checkRun && menuOpen() && bars.isConnected;
+  let bytes = 0, ms = 0, answered = false;
+  for (let i = 0; i < ROUNDS && here(); i++) {
+    let r;
+    try { r = await callService('speed', { url: big.url, size: big.size, ms: 2000 }); } catch (e) { r = {}; }
+    if (!here()) return;
+    const speed = r.bytes ? (r.bytes * 8) / r.ms / 1000 : 0;
+    if (r.bytes) answered = true; else if (!r.returnValue || r.ms < 1900) await new Promise((ok) => setTimeout(ok, 2000));
+    speeds.push(speed); bytes += r.bytes || 0; ms += r.ms || 2000;
+    shown.textContent = `${Math.round(speed)} Mbit/s`;
+    const bar = el('level' + (speed < 25 ? ' low' : ''));
+    bar.style.height = Math.max(4, Math.min(100, speed)) + '%';
+    bars.append(bar);
+  }
+  if (!here()) return;
+  if (!answered) { shown.textContent = '0 Mbit/s'; note.textContent = _('The NAS did not answer. Check that it is on.'); } else {
+    // Busy scenes need about half more than the average.
+    const low = Math.min(...speeds), slow = all.filter((v) => needOf(v) * 1.5 > low).length;
+    shown.textContent = _(`Average ${Math.round((bytes * 8) / ms / 1000)}, lowest ${Math.round(low)} Mbit/s`);
+    note.textContent = _(!slow ? 'Fast enough for all your videos.' : `At the lowest speed, ${slow} of your ${all.length} videos may pause.`);
+  }
+  done.before(option('Check again', () => openConnection()));
+}
+// Says why the picture stands still, when data is late for more than 4 seconds.
+let stillAt = -1, stillSince = 0, slowShown = false;
+setInterval(() => {
+  const waiting = playing && !playing.incomplete && !video.paused && !document.hidden && !$('spinner').hidden && $('playError').hidden;
+  if (!waiting || video.currentTime !== stillAt) {
+    stillAt = video.currentTime; stillSince = Date.now();
+    if (slowShown) { slowShown = false; $('toast').hidden = true; }
+  } else if (Date.now() - stillSince > 4000) { slowShown = true; toast('Waiting for the NAS. The connection is slow.'); }
+}, 500);
 
 // ---------- Developer Mode reminder ----------
 // The TV removes the app when its Developer Mode session runs out, 1000 hours after it was started or extended.

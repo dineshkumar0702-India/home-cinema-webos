@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const el = (cls, text, tag = 'div') => { const e = document.createElement(tag); e.className = cls; if (text != null) e.textContent = text; return e; };
 // These belong to one person. The first profile uses the plain names, as before there were profiles.
-const PERSONAL = ['progress', 'audio', 'audioFor', 'subtitles', 'subtitlesFor', 'subStyle', 'repeat', 'favourites', 'playlists', 'recentSongs', 'dismissed', 'subShifts', 'watchLater'];
+const PERSONAL = ['progress', 'audio', 'audioFor', 'subtitles', 'subtitlesFor', 'subStyle', 'repeat', 'favourites', 'playlists', 'recentSongs', 'dismissed', 'subShifts', 'watchLater', 'browseSort'];
 let profileId = '';
 try { profileId = JSON.parse(localStorage.getItem('profile')) || ''; } catch (e) { /* first profile */ }
 const placeOf = (k) => (profileId && PERSONAL.includes(k) ? `p${profileId}:${k}` : k);
@@ -447,7 +447,8 @@ function play(v, at) {
 // Missing data past a cut-off point never raises an error, so limit the wait.
 function watchLoading() {
   clearTimeout(loadTimer);
-  if (playing) loadTimer = setTimeout(playFailed, playing.incomplete ? 8000 : 30000);
+  // Once the file has opened its format is fine, so a slow connection gets more time.
+  if (playing) loadTimer = setTimeout(playFailed, playing.incomplete ? 8000 : video.readyState ? 90000 : 30000);
 }
 // play() is rejected when a newer load replaces it; real failures arrive as 'error'.
 function start() { const p = video.play(); if (p) p.catch(() => {}); }

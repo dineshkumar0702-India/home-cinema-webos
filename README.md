@@ -11,6 +11,7 @@ A Netflix / Apple TV style app that plays the movies, shows and music on your ow
 - Music with album covers, shuffle, favourites and playlists
 - Profiles, so everyone at home has their own watch history and settings
 - Skip intro, playback speed, and a sleep timer
+- A connection check that shows whether your network is fast enough for your videos
 - Surprise me, which picks a movie you have not watched
 - Cast, ratings and collections, and browsing by language or genre
 - Kids mode with a PIN
@@ -89,7 +90,7 @@ Many MKV and 4K files do not play in a computer browser. That is normal; the TV 
 
     npm run package
 
-This creates `dist/com.homecinema.nas_1.5.0_all.ipk`.
+This creates `dist/com.homecinema.nas_1.6.0_all.ipk`.
 
 ## Step 6: Prepare the TV
 
@@ -105,7 +106,7 @@ Run these one at a time. Replace `TV_IP` and `PASSPHRASE` with your own values:
 
     npx ares-setup-device --add mytv -i "host=TV_IP" -i "port=9922" -i "username=prisoner"
     npx ares-novacom --device mytv --getkey --passphrase PASSPHRASE
-    npx ares-install --device mytv dist/com.homecinema.nas_1.5.0_all.ipk
+    npx ares-install --device mytv dist/com.homecinema.nas_1.6.0_all.ipk
     npx ares-launch --device mytv com.homecinema.nas
 
 Home Cinema opens on the TV and stays in its list of apps. You can now turn Key Server off.
@@ -129,6 +130,8 @@ The TV **removes the app when the Developer Mode session runs out**. Open the De
 | Keep a movie or show for later | Open it, then choose **Watch Later**. It leaves the list when you have watched it |
 | Mark as watched, change a wrong poster, or tidy Continue Watching | Open the movie or show, then choose **More** |
 | Browse by language, genre or collection | Choose **Browse** at the top of the home screen |
+| Sort the movies and shows | Choose **Browse**, then **Sort** at the top right |
+| Check the speed of your network | Choose **Settings > Connection check** at the top of the home screen |
 | Add a person | Choose **Profiles** at the top of the home screen |
 | Save a song | On the Now playing screen, choose **Add to favourites** or **Add to playlist** |
 | See songs by singer | Open **Music**, then choose **Singers** |
@@ -184,6 +187,8 @@ Download the new version (keep your `service/tmdb-key.txt`), then run `npm insta
 **A file is missing**: the NAS may not have scanned it yet. On a WD My Cloud, go to **Settings > Media** and press **Rescan**. If that does not help, press **Rebuild**, which makes the list again from the start and can take much longer.
 
 **No posters**: check that `service/tmdb-key.txt` contains only the key, then repeat step 5 and install again.
+
+**A video pauses or jumps slowly**: run **Settings > Connection check**. If the lowest speed is under 25 Mbit/s, 4K movies may pause. Try a network cable, another Wi-Fi channel, or restarting the router.
 
 **A video does not play**: the TV may not support its format.
 
