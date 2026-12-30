@@ -237,7 +237,7 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: #08090
 #nextUp .btn.on { background: #b9b9be; }
 /* Lyrics follow the subtitles: the same letters, colours and sizes. The line being sung is as bright as a subtitle, the others are fainter. */
 .words { position: relative; display: none; flex: 0 0 900px; height: 800px; overflow: hidden; text-align: center; font-size: 42px; line-height: 1.32; font-weight: 500; color: #b3b3b3; text-shadow: 0 0 5px #000, 0 2px 3px #000; -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
-.words div { padding: 11px 24px; opacity: .42; text-wrap: balance; transition: opacity .35s ease; }
+.words div { padding: 11px 24px; opacity: .56; text-wrap: balance; transition: opacity .35s ease; }
 .words .now { opacity: 1; }
 .words .small-letters { font-size: 1.3em; line-height: 1.2; }
 .tv .words .small-letters { position: relative; top: .28em; }
