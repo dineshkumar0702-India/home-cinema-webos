@@ -150,6 +150,67 @@ async function chooseMatch(v, id) {
   }
 }
 
+// ---------- Surprise me ----------
+let surprise = null, surprised = []; // what was offered since the app was opened, so nothing comes twice in a row
+function surpriseMe() {
+  const p = progress(), good = lib.movies.filter((v) => !v.incomplete), fresh = good.filter((v) => !p[v.key]);
+  const pool = fresh.length ? fresh : good.length ? good : lib.movies;
+  let left = pool.filter((v) => !surprised.includes(v.key));
+  if (!left.length) { surprised = surprise ? [surprise.key] : []; left = pool.filter((v) => !surprised.includes(v.key)); }
+  const v = left[Math.floor(Math.random() * left.length)] || pool[0];
+  if (!fresh.length) toast('You have started every movie. Here is one to watch again.');
+  surprised.push(v.key);
+  surprise = v; detailTrail = []; detailFrom = 'surprise';
+  const again = screen === 'detail';
+  showDetail(v);
+  if (again) focus($('detail').querySelector('[data-go=another]'));
+}
+
+// ---------- Skip intro ----------
+// Marked once by hand for a season. Seasons without a mark use the nearest marked one.
+let intro = null, introStart = null, introSkipped = false;
+function introOf(v) {
+  if (!v || v.kind !== 'episode') return null;
+  const marks = store.get('intros', {})[showOf(v).key] || {};
+  const near = Object.keys(marks).sort((a, b) => Math.abs(a - v.season) - Math.abs(b - v.season))[0];
+  return near === undefined ? null : marks[near];
+}
+const introShown = () => !$('skipIntro').hidden;
+function drawIntro() {
+  const t = video.currentTime, on = !!(playing && intro && !introSkipped && !video.paused && !nextUpOpen() && $('playError').hidden && t >= intro.from && t < intro.to - 1);
+  if (on) $('skipIntro').textContent = _('Skip intro');
+  $('skipIntro').hidden = !on;
+}
+function jumpTo(t) {
+  clearTimeout(seekTimer); seekTarget = null;
+  video.currentTime = Math.min(t, (video.duration || t + 2) - 2);
+  $('skipIntro').hidden = true;
+}
+// The TV can only land on certain points of a file, often some seconds early. So the button stays away after a skip
+// until the user goes back, and the jump aims a second past the end to catch a point just after it.
+function skipIntro() { if (!intro) return; introSkipped = true; jumpTo(intro.to + 1); }
+function saveIntro(mark) {
+  const all = store.get('intros', {}), key = showOf(playing).key, { [playing.season]: old, ...rest } = all[key] || {};
+  store.set('intros', { ...all, [key]: mark ? { ...rest, [playing.season]: mark } : {} });
+  introStart = null; intro = introOf(playing);
+  drawIntro();
+}
+function openIntro() {
+  const now = video.currentTime, start = (t) => () => { introStart = t; toast('Now choose Intro again when it ends'); };
+  const rows = [];
+  if (introStart !== null) rows.push([`The intro ends here (${clock(now)})`, () => {
+    if (now - introStart < 5 || now - introStart > 300) return toast('An intro is 5 seconds to 5 minutes long. Try again.');
+    saveIntro({ from: introStart, to: now });
+    toast('Saved. The other episodes now offer Skip intro.');
+  }, true]);
+  else if (intro) rows.push([`Skip ${Math.round(intro.to - intro.from)} s now`, () => jumpTo(now + intro.to - intro.from), true]);
+  rows.push([`The intro starts here (${clock(now)})`, start(now)], ['The intro starts at the beginning', start(0)]);
+  if (intro) rows.push(['Remove the intro of this show', () => { saveIntro(null); toast('Removed'); }]);
+  rows.push(['Cancel', () => {}]);
+  openMenu('Intro', rows, introStart !== null ? `The start is ${clock(introStart)}. Choose the end when the intro is over.`
+    : intro ? `Marked from ${clock(intro.from)} to ${clock(intro.to)}.` : 'Mark the intro once, and the other episodes offer to skip it.');
+}
+
 // ---------- Up next ----------
 let nextTimer = 0, nextEpisodeWaiting = null;
 function nextUpOpen() { return !$('nextUp').hidden; }

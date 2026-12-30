@@ -201,7 +201,7 @@ function drawHome() {
   else top.append(button(profiles().length > 1 ? profileName() : 'Profiles', () => openProfiles(), 'profiles'));
   if (!demo && !kids.on) top.append(button('Settings', () => openSettings(), 'settings'));
   if (demo) top.append(button('Leave demo', leaveDemo));
-  home.append(top, hero(featured, [...playButtons(featured), button('Details', () => openDetail(featured))]));
+  home.append(top, hero(featured, [...playButtons(featured), button('Details', () => openDetail(featured)), ...(lib.movies.length > 1 ? [button('Surprise me', () => surpriseMe(), 'surprise')] : [])]));
   const caption = captionOf;
   const posters = [...lib.movies, ...lib.shows].some((v) => artFor(v).poster);
   if (cont.length) home.append(row('Continue Watching', cont.map((v) => card(v, caption(v), () => play(v)))));
@@ -231,7 +231,7 @@ function drawDetail(v, season) {
   const d = $('detail');
   const laterLabel = () => (watchLater().includes(v) ? '✓  Watch Later' : 'Watch Later');
   const later = button(laterLabel(), () => { toggleWatchLater(v); later.textContent = _(laterLabel()); }, 'later');
-  d.replaceChildren(hero(v, [...playButtons(v), ...(demo ? [] : [later]), ...(demo || kids.on ? [] : [button('More', () => openMore(v), 'more')])]));
+  d.replaceChildren(hero(v, [...playButtons(v), ...(surprise === v ? [button('Another one', () => surpriseMe(), 'another')] : []), ...(demo ? [] : [later]), ...(demo || kids.on ? [] : [button('More', () => openMore(v), 'more')])]));
   glide(d, 'scrollTop', 0, true);
   if (v.kind !== 'show') return void d.append(...aboutRows(v));
   const tabs = el('seasons'), holder = el('');
@@ -265,7 +265,7 @@ function showScreen(name) {
 let detailTrail = [];
 function openDetail(v) {
   if (screen === 'detail') detailTrail.push(openItem);
-  else { detailTrail = []; returnFocus = focused && focused.dataset.key; detailFrom = screen; }
+  else { detailTrail = []; surprise = null; returnFocus = focused && focused.dataset.key; detailFrom = screen; }
   showDetail(v);
 }
 function showDetail(v) {
@@ -431,6 +431,7 @@ function play(v, at) {
   startAt = at == null ? resumeAt(v) : at;
   lastSave = 0; seekTarget = null; clearTimeout(seekTimer);
   $('tracks').hidden = true; stylesOpen = false; $('playError').hidden = true; $('spinner').hidden = false;
+  introStart = null; introSkipped = false; intro = introOf(v); drawIntro();
   $('osdTitle').textContent = v.kind === 'episode' ? `${v.show} · ${epCode(v)} · ${v.title}` : v.title;
   showScreen('player');
   if (!menuOpen()) focused = null;
@@ -451,6 +452,7 @@ function start() { const p = video.play(); if (p) p.catch(() => {}); }
 function stopPlayer() {
   if (playing) saveProgress(playing, video.currentTime, video.duration);
   playing = null;
+  drawIntro();
   closeNextUp();
   setSubtitle(null);
   clearTimeout(seekTimer); clearTimeout(loadTimer);
@@ -465,7 +467,7 @@ function stopPlayer() {
 }
 // Buttons for the pointer. With the arrow keys, Up reaches them.
 const playbar = $('playbar'), onBar = () => screen === 'player' && !!focused && playbar.contains(focused);
-for (const [id, label, action] of [['pBack', '−10 s', () => seek(-10)], ['pPlay', '', () => toggle()], ['pForward', '+10 s', () => seek(10)], ['pStart', 'Start over', () => { clearTimeout(seekTimer); seekTarget = null; video.currentTime = 0; showOsd(); }], ['pStop', 'Stop', () => stopPlayer()], ['pSleep', 'Sleep timer', () => openSleep()], ['pTracks', 'Audio & subtitles', () => openTracks()]]) {
+for (const [id, label, action] of [['pBack', '−10 s', () => seek(-10)], ['pPlay', '', () => toggle()], ['pForward', '+10 s', () => seek(10)], ['pStart', 'Start over', () => { clearTimeout(seekTimer); seekTarget = null; introSkipped = false; video.currentTime = 0; showOsd(); }], ['pStop', 'Stop', () => stopPlayer()], ['pSleep', 'Sleep timer', () => openSleep()], ['pIntro', 'Intro', () => openIntro()], ['pTracks', 'Audio & subtitles', () => openTracks()]]) {
   const b = button(label, action);
   b.id = id;
   b._label = label;
@@ -486,11 +488,14 @@ function drawTime() {
   $('pPlay').textContent = _(video.paused ? '▶  Play' : '❚❚  Pause');
   $('pSleep').textContent = _(sleepLabel());
   $('pTracks').hidden = !(audioCount() || subs.tracks.length);
+  $('pIntro').hidden = !playing || playing.kind !== 'episode';
+  drawIntro();
 }
 // Collect quick presses into one seek, so the NAS is not asked for every step.
 function seek(delta) {
   const d = video.duration;
   if (!d) return;
+  if (delta < 0) introSkipped = false;
   seekTarget = Math.min(d - 2, Math.max(0, (seekTarget == null ? video.currentTime : seekTarget) + delta));
   clearTimeout(seekTimer);
   seekTimer = setTimeout(() => { video.currentTime = seekTarget; seekTarget = null; }, 450);
@@ -734,7 +739,7 @@ function back() {
   if (menuOpen()) return closeMenu();
   if (onBar() && $('tracks').hidden && $('playError').hidden) return leaveBar();
   if (screen === 'player') return $('tracks').hidden ? stopPlayer() : stylesOpen ? openTracks() : closeTracks();
-  if (screen === 'detail') return detailTrail.length ? showDetail(detailTrail.pop()) : detailFrom === 'search' ? openSearch(returnFocus) : detailFrom === 'browse' ? openBrowse(browseFilter, returnFocus) : goHome(returnFocus);
+  if (screen === 'detail') return detailTrail.length ? showDetail(detailTrail.pop()) : detailFrom === 'search' ? openSearch(returnFocus) : detailFrom === 'browse' ? openBrowse(browseFilter, returnFocus) : detailFrom === 'surprise' ? goHome(null, '[data-go=surprise]') : goHome(returnFocus);
   if (screen === 'browse') return goHome(null, '.top [data-go=browse]');
   if (screen === 'search') return goHome(null, '.top .f');
   if (screen === 'music') { if (musicView === 'singers') { musicView = 'albums'; return openMusic(null, 'view'); } return goHome(null, '.top [data-go=music]'); }
@@ -759,14 +764,16 @@ document.addEventListener('keydown', (e) => {
     if (nextUpOpen()) return k === KEY.LEFT || k === KEY.RIGHT ? move(k) : k === KEY.OK ? !e.repeat && focused && focused._go() : k === KEY.PLAY ? playNext() : k === KEY.STOP ? stopPlayer() : undefined;
     if (onBar()) {
       if (k === KEY.LEFT || k === KEY.RIGHT) {
-        const next = k === KEY.LEFT ? focused.previousElementSibling : focused.nextElementSibling;
+        const side = k === KEY.LEFT ? 'previousElementSibling' : 'nextElementSibling';
+        let next = focused[side];
+        while (next && next.hidden) next = next[side];
         showOsd();
-        return next && !next.hidden ? focus(next, true) : undefined;
+        return next ? focus(next, true) : undefined;
       }
       if (k === KEY.OK) return e.repeat ? undefined : focused._go();
       if (k === KEY.UP || k === KEY.DOWN) return leaveBar();
     }
-    if (k === KEY.OK) return toggle();
+    if (k === KEY.OK) return introShown() ? (e.repeat ? undefined : skipIntro()) : toggle();
     if (k === KEY.PLAY) return start();
     if (k === KEY.PAUSE) return video.pause();
     if (k === KEY.STOP) return stopPlayer();
@@ -792,7 +799,8 @@ document.addEventListener('mousemove', (e) => {
 });
 document.addEventListener('click', (e) => {
   const f = e.target.closest('.f'), n = e.target.closest('.nudge'), t = e.target.closest('#track');
-  if (f) { focus(f, true); f._go(); } else if (menuOpen()) { if (!e.target.closest('.panel')) closeMenu(); } else if (n) n._nudge();
+  if (f) { focus(f, true); f._go(); } else if (e.target.closest('#skipIntro')) skipIntro();
+  else if (menuOpen()) { if (!e.target.closest('.panel')) closeMenu(); } else if (n) n._nudge();
   else if (screen !== 'player' || !$('playError').hidden || nextUpOpen()) return;
   else if (!$('tracks').hidden) closeTracks();
   else if (t) { const r = t.getBoundingClientRect(); if (video.duration) seek(((e.clientX - r.left) / r.width) * video.duration - (seekTarget == null ? video.currentTime : seekTarget)); }

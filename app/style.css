@@ -223,6 +223,8 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: #08090
 .panel { scroll-behavior: smooth; }
 #nextUp { position: absolute; z-index: 2; right: 96px; bottom: 96px; width: 720px; padding: 40px; border-radius: 28px; background: #1c1e26f5; color: #d5d7de; transition: opacity .35s ease, transform .55s var(--soft), display .35s allow-discrete; }
 #nextUp[hidden] { opacity: 0; transform: translateX(40px); pointer-events: none; }
+#skipIntro { position: absolute; z-index: 1; right: 96px; bottom: 300px; padding: 20px 40px; border-radius: 16px; background: #b9b9be; color: #0b0c10; font-size: 30px; font-weight: 600; cursor: pointer; }
+#tracks:not([hidden]) ~ #skipIntro { display: none; }
 #nextUp h3 { font-size: 24px; color: #a4a7b3; font-weight: 600; }
 #nextUp h2 { font-size: 38px; margin: 10px 0 8px; line-height: 1.2; }
 #nextUp .note { font-size: 26px; color: #a4a7b3; margin-bottom: 28px; }
@@ -244,6 +246,8 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: #08090
 :root:not([lang="en"]) .controls .btn { font-size: 23px; padding: 18px 20px; }
 /* The TV's own letters for these two are small and sit high. */
 :root:is([lang="kn"], [lang="te"]) .btn { font-size: 34px; padding: 22px 40px 14px; }
+:root:is([lang="kn"], [lang="te"]) #detail .buttons { gap: 16px; }
+:root:is([lang="kn"], [lang="te"]) #detail .buttons .btn { font-size: 31px; padding: 22px 28px 14px; }
 :root:is([lang="kn"], [lang="te"]) .top .btn { font-size: 30px; padding: 16px 26px 8px; }
 :root:is([lang="kn"], [lang="te"]) #playbar .btn { font-size: 27px; padding: 17px 18px 11px; }
 :root:is([lang="kn"], [lang="te"]) .controls .btn { font-size: 28px; padding: 20px 20px 13px; }
