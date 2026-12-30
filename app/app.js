@@ -16,6 +16,7 @@ let lib = null, allLib = null, screen = 'home', focused = null, returnFocus = nu
 
 // ---------- Data ----------
 const onTv = !!window.PalmServiceBridge;
+document.documentElement.classList.toggle('tv', onTv);
 function callService(method, payload) {
   if (!onTv) return fetch('/api/' + method, { method: 'POST', body: JSON.stringify(payload) }).then((r) => r.json());
   return new Promise((resolve, reject) => {
@@ -558,7 +559,7 @@ const SUB_DIM = { on: 'On', off: 'Off' };
 const PICTURE_SCALE = { small: 0.75, medium: 1, large: 1.3, xlarge: 1.6 };
 let movieHdr = false;
 let subStyle = { look: 'soft', size: 'medium', hdrDim: 'on', ...store.get('subStyle', {}) }, stylesOpen = false;
-function applyStyle() { $('subs').dataset.look = subStyle.look; $('subs').dataset.size = subStyle.size; $('subs').classList.toggle('hdr', movieHdr && subStyle.hdrDim === 'on'); }
+function applyStyle() { for (const id of ['subs', 'nowPlaying']) { $(id).dataset.look = subStyle.look; $(id).dataset.size = subStyle.size; } $('subs').classList.toggle('hdr', movieHdr && subStyle.hdrDim === 'on'); }
 applyStyle();
 function openStyles(chosen) { // stays open, so each choice can be judged on the movie
   const box = $('tracks');

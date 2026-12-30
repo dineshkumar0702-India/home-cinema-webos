@@ -92,7 +92,7 @@ Many MKV and 4K files do not play in a computer browser. That is normal; the TV 
 
     npm run package
 
-This creates `dist/com.homecinema.nas_1.10.0_all.ipk`.
+This creates `dist/com.homecinema.nas_1.10.1_all.ipk`.
 
 ## Step 6: Prepare the TV
 
@@ -108,7 +108,7 @@ Run these one at a time. Replace `TV_IP` and `PASSPHRASE` with your own values:
 
     npx ares-setup-device --add mytv -i "host=TV_IP" -i "port=9922" -i "username=prisoner"
     npx ares-novacom --device mytv --getkey --passphrase PASSPHRASE
-    npx ares-install --device mytv dist/com.homecinema.nas_1.10.0_all.ipk
+    npx ares-install --device mytv dist/com.homecinema.nas_1.10.1_all.ipk
     npx ares-launch --device mytv com.homecinema.nas
 
 Home Cinema opens on the TV and stays in its list of apps. You can now turn Key Server off.
@@ -146,7 +146,7 @@ Files are recognised by name. Names like `Movie Name 2010.mkv` and `Show Name S0
 
 Albums are grouped by the language in their genre tag; the rest are under More Music. Files that look like voice or call recordings are left out on purpose.
 
-Lyrics stored inside the song file (ID3 lyrics in MP3 files) appear on the Now playing screen. For other songs, press **Lyrics** there and choose **Yes, find lyrics** to look them up on lrclib.net, in the song's own script when there is one. Not every song is found. If the words belong to another song, press **Wrong lyrics**. To turn this off, use **Settings > Online lyrics**.
+Lyrics stored inside the song file (ID3 lyrics in MP3 files) appear on the Now playing screen. For other songs, press **Lyrics** there and choose **Yes, find lyrics** to look them up on lrclib.net, in the song's own script when there is one. Not every song is found. If the words belong to another song, press **Wrong lyrics**. **Style** changes the colour and size, together with the subtitles in movies. To turn this off, use **Settings > Online lyrics**.
 
 ### Kids mode
 

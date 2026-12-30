@@ -379,6 +379,23 @@ function pressLyrics() {
   lyricsShown = !lyricsShown;
   drawLyrics();
 }
+// The TV's own letters for Kannada and Telugu are small and sit high, so these parts of a line get a size of their own.
+function lyricsLine(text) {
+  const line = el(''), words = el('', null, 'span');
+  words.append(...(text || ' ').split(/([\u0c00-\u0cff][\u0c00-\u0cff\u200c\u200d ]*)/).filter(Boolean).map((part) => (/^[\u0c00-\u0cff]/.test(part) ? el('small-letters', part, 'span') : part)));
+  line.append(words);
+  return line;
+}
+// Lyrics look like the subtitles: one style for both.
+function openLyricsStyle() {
+  const list = (title, field, names) => [`${_(title)}: ${_(names[subStyle[field]])}`, () => openMenu(title, Object.keys(names).map((id) => [names[id], () => {
+    subStyle = { ...subStyle, [field]: id };
+    store.set('subStyle', subStyle);
+    applyStyle();
+    drawSongTime();
+  }, subStyle[field] === id]))];
+  openMenu('Lyrics style', [list('Colour', 'look', SUB_STYLES), list('Size', 'size', SUB_SIZES)], 'Subtitles in movies use the same style.');
+}
 function drawLyrics() {
   const box = $('nowPlaying').querySelector('.words');
   if (screen !== 'now' || !box) return;
@@ -386,6 +403,7 @@ function drawLyrics() {
   $('mLyrics').hidden = !lyrics.length && (onlineLyrics() !== 'ask' || !!(queue[at] && queue[at].album.demo));
   $('mAlbum').hidden = reading;
   $('mWrong').hidden = !reading || !lyricsId;
+  $('mStyle').hidden = !reading;
   if (focused && focused.hidden && $('nowPlaying').contains(focused)) focus($(focused === $('mLyrics') || $('mLyrics').hidden ? 'mAlbum' : 'mLyrics'));
   $('mLyrics').textContent = _(reading ? 'Hide lyrics' : 'Lyrics');
   $('nowPlaying').classList.toggle('reading', reading);
@@ -393,7 +411,7 @@ function drawLyrics() {
   if (box._of === shown) return;
   box._of = shown;
   box._line = null;
-  box.replaceChildren(...lyrics.map((l) => el('', l.text || ' ')));
+  box.replaceChildren(...lyrics.map((l) => lyricsLine(l.text)));
   glide(box, 'scrollTop', 0, true);
 }
 function followLyrics(duration) {
