@@ -4,7 +4,7 @@
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path');
 const [, , mode, device, given] = process.argv;
 const root = path.join(__dirname, '..'), dir = path.join(root, 'backups');
-const REBUILT = ['art', 'library', 'music', 'location', 'remote']; // the app makes these again by itself
+const REBUILT = ['art', 'library', 'music', 'location', 'remote', 'devMode']; // the app makes these again by itself
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fail = (m) => { throw new Error(m); };
 if (typeof WebSocket === 'undefined') { console.error('This command needs Node.js 22 or newer.'); process.exit(1); }

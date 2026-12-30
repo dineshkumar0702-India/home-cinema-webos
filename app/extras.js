@@ -36,10 +36,10 @@ function closeMenu() {
   if (done) done();
 }
 const askSure = (title, note, yes, action) => openMenu(title, [['Cancel', () => {}, true], [yes, action]], note);
-function askText(title, start, done) {
+function askText(title, start, done, hint = 'Type a name') {
   let text = start;
   const shown = el('query');
-  const draw = () => { shown.textContent = text ? text + '|' : _('Type a name'); shown.classList.toggle('empty', !text); };
+  const draw = () => { shown.textContent = text ? text + '|' : _(hint); shown.classList.toggle('empty', !text); };
   const add = (c) => { text = (text + (!text || text.endsWith(' ') ? c.toUpperCase() : c.toLowerCase())).replace(/^ +/, '').replace(/ {2,}/g, ' ').slice(0, 40); draw(); };
   const cut = () => { text = text.slice(0, -1); draw(); };
   const finish = () => { const t = text.trim(); if (t) { closeMenu(); done(t); } };

@@ -5,7 +5,7 @@
 A Netflix / Apple TV style app that plays the movies, shows and music on your own NAS, directly on an LG TV.
 
 - Posters, descriptions and episode pictures (optional, from TMDB)
-- Continue watching, search, and next episode
+- Continue watching, a Watch Later list, search, and next episode
 - Audio track and subtitle selection, remembered for each movie or show
 - Subtitle styles and sizes, with extra dimming in HDR movies
 - Music with album covers, shuffle, favourites and playlists
@@ -88,7 +88,7 @@ Many MKV and 4K files do not play in a computer browser. That is normal; the TV 
 
     npm run package
 
-This creates `dist/com.homecinema.nas_1.2.0_all.ipk`.
+This creates `dist/com.homecinema.nas_1.3.0_all.ipk`.
 
 ## Step 6: Prepare the TV
 
@@ -104,14 +104,14 @@ Run these one at a time. Replace `TV_IP` and `PASSPHRASE` with your own values:
 
     npx ares-setup-device --add mytv -i "host=TV_IP" -i "port=9922" -i "username=prisoner"
     npx ares-novacom --device mytv --getkey --passphrase PASSPHRASE
-    npx ares-install --device mytv dist/com.homecinema.nas_1.2.0_all.ipk
+    npx ares-install --device mytv dist/com.homecinema.nas_1.3.0_all.ipk
     npx ares-launch --device mytv com.homecinema.nas
 
 Home Cinema opens on the TV and stays in its list of apps. You can now turn Key Server off.
 
 ## Step 8: Keep it installed
 
-The TV **removes the app when the Developer Mode session runs out**. Open the Developer Mode app about once a month and press **Extend**. If it does run out, turn Dev Mode on again and repeat step 7.
+The TV **removes the app when the Developer Mode session runs out**. Open the Developer Mode app about once a month and press **Extend**. Home Cinema reminds you from 10 days before the end. After extending, choose **Settings > Developer Mode > I have extended it** in Home Cinema, because the TV does not tell the app. If it does run out, turn Dev Mode on again and repeat step 7.
 
 ## Using it
 
@@ -122,6 +122,7 @@ The TV **removes the app when the Developer Mode session runs out**. Open the De
 | Change audio or subtitles | Press **Down** while a video plays |
 | Pause, skip, start over, or set the sleep timer | Press **Up** while a video plays |
 | Fix subtitles that come too early or late | Press **Down**, then choose **Timing** |
+| Keep a movie or show for later | Open it, then choose **Watch Later**. It leaves the list when you have watched it |
 | Mark as watched, change a wrong poster, or tidy Continue Watching | Open the movie or show, then choose **More** |
 | Browse by language, genre or collection | Choose **Browse** at the top of the home screen |
 | Add a person | Choose **Profiles** at the top of the home screen |

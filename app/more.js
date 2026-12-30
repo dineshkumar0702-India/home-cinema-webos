@@ -236,7 +236,7 @@ function followLyrics(duration) {
 
 // ---------- Settings ----------
 function openSettings() {
-  openMenu('Settings', [['Menu language', openLanguages], ['Kids mode', openKids], ['Phone remote', openRemote]]);
+  openMenu('Settings', [['Menu language', openLanguages], ['Kids mode', openKids], ['Phone remote', openRemote], ...(window.DEMO ? [] : [['Developer Mode', () => openDevMode()]])]);
 }
 function openLanguages() {
   openMenu('Menu language', Object.keys(LANGUAGES).map((id) => [LANGUAGES[id], () => {
@@ -244,6 +244,57 @@ function openLanguages() {
     for (const b of playbar.children) b.textContent = _(b._label);
     goHome(null, '.top [data-go=settings]');
   }, id === menuLanguage]), 'Movie names and descriptions stay as they are.');
+}
+
+// ---------- Developer Mode reminder ----------
+// The TV removes the app when its Developer Mode session runs out, 1000 hours after it was started or extended.
+// The first date comes from the TV. It cannot tell the app about an extension, so the user confirms those.
+// Too early a reminder does no harm; one that is too late would.
+const DEV_HOURS = 1000, HOUR = 36e5;
+let devMode = { until: 0, told: '', ...store.get('devMode', {}) };
+const saveDevMode = (change) => { devMode = { ...devMode, ...change }; store.set('devMode', devMode); };
+const devModeSoon = () => !window.DEMO && devMode.until > 0 && devMode.until - Date.now() < 10 * 24 * HOUR;
+const devModeOver = () => devMode.until <= Date.now();
+const devModeDate = () => new Date(devMode.until).toLocaleDateString(menuLanguage === 'en' ? 'en-GB' : menuLanguage, { day: 'numeric', month: 'long' });
+function devModeHours(hours) {
+  saveDevMode({ until: Date.now() + hours * HOUR, told: '' });
+  if (screen === 'home' && lib) goHome(null, '.top [data-go=settings]');
+  toast(`Saved. The session ends around ${devModeDate()}`);
+}
+function openDevMode(reminder) {
+  const left = Math.floor((devMode.until - Date.now()) / HOUR);
+  openMenu(reminder ? 'Extend Developer Mode' : 'Developer Mode', [[reminder ? 'Remind me tomorrow' : 'OK', () => {}, true],
+    ...(onTv ? [['Open the Developer Mode app', openDevApp]] : []),
+    ['I have extended it', () => devModeHours(DEV_HOURS)],
+    ['Type the hours left', () => askText('Hours left in the Developer Mode app', left > 0 ? String(left) : '', (text) => {
+      const hours = Number((/^\d+/.exec(text) || [0])[0]); // "999h39m" is fine too
+      if (hours < 1 || hours > DEV_HOURS) return toast('Type a number from 1 to 1000');
+      devModeHours(hours);
+    }, 'Type the hours')]],
+  !devMode.until ? 'The end of your session is not known yet. Type the hours shown in the Developer Mode app.'
+    : devModeOver() ? 'Your session may have run out. Extend it now in the Developer Mode app, or the TV removes Home Cinema.'
+      : `Your session ends around ${devModeDate()}. Extend it in the Developer Mode app before then, or the TV removes Home Cinema.`);
+}
+async function openDevApp() {
+  openDevMode(); // still here on the way back, to confirm the extension
+  let r;
+  try { r = await callService('luna://com.webos.applicationManager/launch', { id: 'com.palmdts.devmode' }); } catch (e) { r = {}; }
+  if (!r.returnValue) toast("Open the Developer Mode app from the TV's list of apps");
+}
+// Once a day, and only on a quiet home screen.
+function remindDevMode() {
+  const today = new Date().toDateString();
+  if (!devModeSoon() || devMode.told === today || document.hidden || demo || kids.on || !lib || screen !== 'home' || menuOpen()) return;
+  saveDevMode({ told: today });
+  openDevMode(true);
+}
+async function startDevMode() {
+  if (window.DEMO) return;
+  if (!devMode.until) try {
+    const { startedAt } = await callService('devMode', {});
+    if (startedAt > 0 && startedAt <= Date.now() && !devMode.until) saveDevMode({ until: startedAt + DEV_HOURS * HOUR });
+  } catch (e) { /* the user can type the hours in Settings */ }
+  setInterval(remindDevMode, 5000);
 }
 
 // ---------- Kids mode ----------
@@ -388,4 +439,5 @@ function fromPhone(c) {
 // ---------- Start ----------
 load();
 if (remote.on) startRemote();
+startDevMode();
 if (!kids.on && profiles().length > 1) openMenu("Who's watching?", profiles().map((p) => [p.name, () => { if (p.id !== profileId) switchProfile(p.id); }, p.id === profileId]));

@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const el = (cls, text, tag = 'div') => { const e = document.createElement(tag); e.className = cls; if (text != null) e.textContent = text; return e; };
 // These belong to one person. The first profile uses the plain names, as before there were profiles.
-const PERSONAL = ['progress', 'audio', 'audioFor', 'subtitles', 'subtitlesFor', 'subStyle', 'repeat', 'favourites', 'playlists', 'recentSongs', 'dismissed', 'subShifts'];
+const PERSONAL = ['progress', 'audio', 'audioFor', 'subtitles', 'subtitlesFor', 'subStyle', 'repeat', 'favourites', 'playlists', 'recentSongs', 'dismissed', 'subShifts', 'watchLater'];
 let profileId = '';
 try { profileId = JSON.parse(localStorage.getItem('profile')) || ''; } catch (e) { /* first profile */ }
 const placeOf = (k) => (profileId && PERSONAL.includes(k) ? `p${profileId}:${k}` : k);
@@ -22,7 +22,7 @@ function callService(method, payload) {
     const bridge = new PalmServiceBridge();
     const timer = setTimeout(() => reject(new Error('The TV service did not answer in time')), 60000);
     bridge.onservicecallback = (m) => { clearTimeout(timer); try { resolve(JSON.parse(m)); } catch (e) { reject(e); } };
-    bridge.call('luna://com.homecinema.nas.service/' + method, JSON.stringify(payload));
+    bridge.call(method.startsWith('luna:') ? method : 'luna://com.homecinema.nas.service/' + method, JSON.stringify(payload));
   });
 }
 
@@ -76,6 +76,17 @@ function continueWatching() {
   }
   const gone = store.get('dismissed', {}); // removed by hand, until it is watched again
   return out.filter((x) => !(gone[showOf(x.v).key] >= x.at)).sort((a, b) => b.at - a.at).map((x) => x.v);
+}
+// Kept with the time it was added: watching it to the end after that takes it off the list, but a film seen before can be added again.
+function watchLater() {
+  const p = progress(), added = store.get('watchLater', {});
+  const finished = (v) => { const parts = v.episodes || [v]; return isWatched(v) && Math.max(...parts.map((e) => p[e.key].at)) > added[v.key]; };
+  return [...lib.movies, ...lib.shows].filter((v) => added[v.key] && !finished(v)).sort((a, b) => added[b.key] - added[a.key]);
+}
+function toggleWatchLater(v) {
+  const on = !watchLater().includes(v), { [v.key]: old, ...rest } = store.get('watchLater', {});
+  store.set('watchLater', on ? { ...rest, [v.key]: Date.now() } : rest);
+  toast(on ? 'Added to Watch Later' : 'Removed from Watch Later');
 }
 
 // ---------- Drawing ----------
@@ -194,6 +205,8 @@ function drawHome() {
   const caption = captionOf;
   const posters = [...lib.movies, ...lib.shows].some((v) => artFor(v).poster);
   if (cont.length) home.append(row('Continue Watching', cont.map((v) => card(v, caption(v), () => play(v)))));
+  const later = watchLater();
+  if (later.length) home.append(row('Watch Later', later.map((v) => card(v, v.kind === 'show' ? `${v.episodes.length} episodes` : caption(v), () => openDetail(v), posters))));
   const fresh = recentlyAdded();
   if (fresh.length) home.append(row('Recently Added', fresh.map((v) => card(v, v.kind === 'show' ? `${v.episodes.length} episodes` : caption(v), () => openDetail(v), posters))));
   if (lib.movies.length) home.append(row('Movies', lib.movies.map((v) => card(v, caption(v), () => openDetail(v), posters))));
@@ -204,6 +217,7 @@ function drawHome() {
   home.append(el('credit', demo ? window.DEMO.credit : posters ? 'This product uses the TMDB API but is not endorsed or certified by TMDB.' : artError ? `Posters are off: ${artError}.` : ''));
   if (demo) home.append(el('notice', 'Demo with free sample films. Nothing here comes from your NAS.'));
   if (nasProblem) home.append(el('notice', _('Your NAS is busy or off. Showing the saved list.')));
+  else if (devModeSoon()) home.append(el('notice', _(devModeOver() ? 'Developer Mode may have run out' : `Developer Mode ends around ${devModeDate()}`)));
   home._featured = featured;
 }
 // Newest first, by the day the NAS first saw the file, then by the file's own date.
@@ -215,7 +229,9 @@ function recentlyAdded() {
 }
 function drawDetail(v, season) {
   const d = $('detail');
-  d.replaceChildren(hero(v, [...playButtons(v), ...(demo || kids.on ? [] : [button('More', () => openMore(v), 'more')])]));
+  const laterLabel = () => (watchLater().includes(v) ? '✓  Watch Later' : 'Watch Later');
+  const later = button(laterLabel(), () => { toggleWatchLater(v); later.textContent = _(laterLabel()); }, 'later');
+  d.replaceChildren(hero(v, [...playButtons(v), ...(demo ? [] : [later]), ...(demo || kids.on ? [] : [button('More', () => openMore(v), 'more')])]));
   glide(d, 'scrollTop', 0, true);
   if (v.kind !== 'show') return void d.append(...aboutRows(v));
   const tabs = el('seasons'), holder = el('');

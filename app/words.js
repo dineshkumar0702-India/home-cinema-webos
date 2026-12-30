@@ -210,7 +210,23 @@ Turn off and forget all phones|बंद करें और सभी फ़ो
 Use a phone on your home Wi-Fi to search, start a movie and control the TV. A phone must first type a code shown here.|घर के Wi-Fi पर अपने फ़ोन से खोजें, फ़िल्म चलाएँ और टीवी चलाएँ। पहले फ़ोन पर यहाँ दिखा कोड लिखना होगा।|ಮನೆಯ Wi-Fi ನಲ್ಲಿರುವ ಫೋನ್‌ನಿಂದ ಹುಡುಕಿ, ಚಿತ್ರ ಪ್ರಾರಂಭಿಸಿ ಮತ್ತು ಟಿವಿ ನಿಯಂತ್ರಿಸಿ. ಮೊದಲು ಫೋನ್‌ನಲ್ಲಿ ಇಲ್ಲಿ ತೋರಿಸಿದ ಕೋಡ್ ಬರೆಯಬೇಕು.|ఇంటి Wi-Fi లోని ఫోన్‌తో వెతకండి, సినిమా మొదలుపెట్టండి, టీవీని నియంత్రించండి. ముందు ఫోన్‌లో ఇక్కడ చూపిన కోడ్ టైప్ చేయాలి.
 On your phone's browser, open  {}  and type the code  {}|अपने फ़ोन के ब्राउज़र में  {}  खोलें और यह कोड लिखें  {}|ನಿಮ್ಮ ಫೋನ್‌ನ ಬ್ರೌಸರ್‌ನಲ್ಲಿ  {}  ತೆರೆದು ಈ ಕೋಡ್ ಬರೆಯಿರಿ  {}|మీ ఫోన్ బ్రౌజర్‌లో  {}  తెరిచి ఈ కోడ్ టైప్ చేయండి  {}
 The phone remote is off|फ़ोन रिमोट बंद है|ಫೋನ್ ರಿಮೋಟ್ ಆಫ್ ಆಗಿದೆ|ఫోన్ రిమోట్ ఆఫ్‌లో ఉంది
-A phone is connected|एक फ़ोन जुड़ गया|ಒಂದು ಫೋನ್ ಸಂಪರ್ಕಗೊಂಡಿದೆ|ఒక ఫోన్ కనెక్ట్ అయింది`;
+A phone is connected|एक फ़ोन जुड़ गया|ಒಂದು ಫೋನ್ ಸಂಪರ್ಕಗೊಂಡಿದೆ|ఒక ఫోన్ కనెక్ట్ అయింది
+Watch Later|बाद में देखें|ನಂತರ ನೋಡಿ|తర్వాత చూడండి
+Developer Mode|डेवलपर मोड|ಡೆವಲಪರ್ ಮೋಡ್|డెవలపర్ మోడ్
+Extend Developer Mode|डेवलपर मोड बढ़ाएँ|ಡೆವಲಪರ್ ಮೋಡ್ ವಿಸ್ತರಿಸಿ|డెవలపర్ మోడ్‌ను పొడిగించండి
+Remind me tomorrow|कल याद दिलाएँ|ನಾಳೆ ನೆನಪಿಸಿ|రేపు గుర్తు చేయండి
+Open the Developer Mode app|Developer Mode ऐप खोलें|Developer Mode ಆ್ಯಪ್ ತೆರೆಯಿರಿ|Developer Mode యాప్ తెరవండి
+I have extended it|मैंने बढ़ा दिया है|ನಾನು ವಿಸ್ತರಿಸಿದ್ದೇನೆ|నేను పొడిగించాను
+Type the hours left|बचे हुए घंटे लिखें|ಉಳಿದ ಗಂಟೆಗಳನ್ನು ಬರೆಯಿರಿ|మిగిలిన గంటలు టైప్ చేయండి
+Hours left in the Developer Mode app|Developer Mode ऐप में बचे हुए घंटे|Developer Mode ಆ್ಯಪ್‌ನಲ್ಲಿ ಉಳಿದ ಗಂಟೆಗಳು|Developer Mode యాప్‌లో మిగిలిన గంటలు
+Type the hours|घंटे लिखें|ಗಂಟೆಗಳನ್ನು ಬರೆಯಿರಿ|గంటలు టైప్ చేయండి
+Type a number from 1 to 1000|1 से 1000 तक की संख्या लिखें|1 ರಿಂದ 1000 ರೊಳಗಿನ ಸಂಖ್ಯೆ ಬರೆಯಿರಿ|1 నుండి 1000 మధ్య సంఖ్య టైప్ చేయండి
+Saved. The session ends around {}|सेव हो गया। सेशन लगभग {} को ख़त्म होगा|ಉಳಿಸಲಾಗಿದೆ. ಸೆಷನ್ ಸುಮಾರು {} ರಂದು ಮುಗಿಯುತ್ತದೆ|సేవ్ అయింది. సెషన్ సుమారు {} న ముగుస్తుంది
+Developer Mode ends around {}|डेवलपर मोड {} तक|ಡೆವಲಪರ್ ಮೋಡ್ {} ವರೆಗೆ|డెవలపర్ మోడ్ {} వరకు
+Developer Mode may have run out|डेवलपर मोड शायद ख़त्म हो गया है|ಡೆವಲಪರ್ ಮೋಡ್ ಮುಗಿದಿರಬಹುದು|డెవలపర్ మోడ్ ముగిసి ఉండవచ్చు
+The end of your session is not known yet. Type the hours shown in the Developer Mode app.|सेशन कब ख़त्म होगा, अभी पता नहीं। Developer Mode ऐप में दिखे घंटे लिखें।|ಸೆಷನ್ ಯಾವಾಗ ಮುಗಿಯುತ್ತದೆ ಎಂದು ಇನ್ನೂ ತಿಳಿದಿಲ್ಲ. Developer Mode ಆ್ಯಪ್‌ನಲ್ಲಿ ಕಾಣುವ ಗಂಟೆಗಳನ್ನು ಬರೆಯಿರಿ.|సెషన్ ఎప్పుడు ముగుస్తుందో ఇంకా తెలియదు. Developer Mode యాప్‌లో కనిపించే గంటలు టైప్ చేయండి.
+Your session may have run out. Extend it now in the Developer Mode app, or the TV removes Home Cinema.|सेशन शायद ख़त्म हो गया है। Developer Mode ऐप में अभी बढ़ाएँ, नहीं तो टीवी Home Cinema हटा देगा।|ಸೆಷನ್ ಮುಗಿದಿರಬಹುದು. Developer Mode ಆ್ಯಪ್‌ನಲ್ಲಿ ಈಗಲೇ ವಿಸ್ತರಿಸಿ, ಇಲ್ಲದಿದ್ದರೆ ಟಿವಿ Home Cinema ಅನ್ನು ತೆಗೆದುಹಾಕುತ್ತದೆ.|సెషన్ ముగిసి ఉండవచ్చు. Developer Mode యాప్‌లో ఇప్పుడే పొడిగించండి, లేకపోతే టీవీ Home Cinema ను తీసేస్తుంది.
+Your session ends around {}. Extend it in the Developer Mode app before then, or the TV removes Home Cinema.|सेशन लगभग {} को ख़त्म होगा। उससे पहले Developer Mode ऐप में बढ़ाएँ, नहीं तो टीवी Home Cinema हटा देगा।|ಸೆಷನ್ ಸುಮಾರು {} ರಂದು ಮುಗಿಯುತ್ತದೆ. ಅದಕ್ಕೂ ಮೊದಲು Developer Mode ಆ್ಯಪ್‌ನಲ್ಲಿ ವಿಸ್ತರಿಸಿ, ಇಲ್ಲದಿದ್ದರೆ ಟಿವಿ Home Cinema ಅನ್ನು ತೆಗೆದುಹಾಕುತ್ತದೆ.|సెషన్ సుమారు {} న ముగుస్తుంది. అంతకు ముందే Developer Mode యాప్‌లో పొడిగించండి, లేకపోతే టీవీ Home Cinema ను తీసేస్తుంది.`;
 const GENRES = `
 Action|ऐक्शन|ಆಕ್ಷನ್|యాక్షన్
 Adventure|रोमांच|ಸಾಹಸ|సాహసం
