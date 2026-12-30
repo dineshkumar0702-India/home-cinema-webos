@@ -136,8 +136,13 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: #08090
 .line div { height: 100%; width: 0; background: #fff; }
 .times { font-size: 24px; color: #c7c9d1; margin: 14px 0 36px; font-variant-numeric: tabular-nums; }
 .controls { display: flex; gap: 16px; }
-.controls + .controls { margin-top: 18px; }
-.controls .btn { font-size: 26px; padding: 18px 26px; white-space: nowrap; }
+.controls { align-items: center; }
+.controls .btn { font-size: 26px; padding: 18px 28px; white-space: nowrap; }
+.controls .btn.round { flex: none; width: 76px; height: 76px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.controls #mPlay { width: 92px; height: 92px; }
+.controls #mNext { margin-right: 14px; }
+.controls svg { width: 34px; height: 34px; fill: currentColor; }
+.controls #mPlay svg { width: 42px; height: 42px; }
 .idle .stage { opacity: .3; }
 .idle #backdrop { opacity: .2; }
 .opt.more::after { content: '›'; float: right; }
@@ -253,7 +258,6 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: #08090
 .reading .words { display: block; }
 .reading .cover.huge { display: none; }
 .reading .stage { gap: 60px; }
-.reading .controls { flex-wrap: wrap; }
 @starting-style { #nextUp { opacity: 0; transform: translateX(40px); } }
 /* Indian scripts are taller and their words longer. */
 :root:not([lang="en"]) .hero h1, :root:not([lang="en"]) .musichead h1 { line-height: 1.2; }

@@ -281,7 +281,8 @@ The title, singer and album of the song you play are sent to lrclib.net. Your re
 Lyrics style|बोल की शैली|ಸಾಹಿತ್ಯದ ಶೈಲಿ|సాహిత్యం శైలి
 Style|शैली|ಶೈಲಿ|శైలి
 Colour|रंग|ಬಣ್ಣ|రంగు
-Subtitles in movies use the same style.|फ़िल्मों के सबटाइटल भी यही शैली इस्तेमाल करते हैं।|ಚಲನಚಿತ್ರಗಳ ಸಬ್‌ಟೈಟಲ್‌ಗಳೂ ಇದೇ ಶೈಲಿ ಬಳಸುತ್ತವೆ.|సినిమాల సబ్‌టైటిల్స్ కూడా ఇదే శైలిని వాడతాయి.`;
+Subtitles in movies use the same style.|फ़िल्मों के सबटाइटल भी यही शैली इस्तेमाल करते हैं।|ಚಲನಚಿತ್ರಗಳ ಸಬ್‌ಟೈಟಲ್‌ಗಳೂ ಇದೇ ಶೈಲಿ ಬಳಸುತ್ತವೆ.|సినిమాల సబ్‌టైటిల్స్ కూడా ఇదే శైలిని వాడతాయి.
+Remove from favourites|पसंदीदा से हटाएँ|ಮೆಚ್ಚಿನವುಗಳಿಂದ ತೆಗೆಯಿರಿ|ఇష్టమైనవాటి నుండి తీసివేయండి`;
 const GENRES = `
 Action|ऐक्शन|ಆಕ್ಷನ್|యాక్షన్
 Adventure|रोमांच|ಸಾಹಸ|సాహసం

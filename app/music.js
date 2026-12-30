@@ -203,16 +203,38 @@ function skip(step) {
   else if (step > 0) { stopMusic(); drawNow(); }
 }
 const toggleMusic = () => { if (audio.paused) resumeMusic(); else audio.pause(); };
+// The three main buttons are drawn, so they need no words.
+const ICONS = { Previous: 'M6 5h3v14H6zM20 5v14L9.5 12z', Next: 'M15 5h3v14h-3zM4 5v14l10.5-7z', Play: 'M7 4v16l13-8z', Pause: 'M6 4h4.5v16H6zM13.5 4H18v16h-4.5z' };
+function setIcon(node, name) {
+  if (node._icon !== name) node.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ICONS[name]}"/></svg>`;
+  node._icon = name;
+  node.setAttribute('aria-label', _(name));
+}
+// Everything that is not needed for every song.
+function openSongMenu() {
+  const t = queue[at], reading = $('nowPlaying').classList.contains('reading');
+  if (!t) return;
+  openMenu(t.title, [
+    ...(reading ? [['Lyrics style', () => openLyricsStyle()], ...(lyricsId ? [['Wrong lyrics', () => wrongLyrics()]] : [])] : []),
+    [isFavourite(t) ? 'Remove from favourites' : 'Add to favourites', () => toggleFavourite(t)],
+    ['Add to playlist', () => openPlaylists(t)],
+    [repeat ? 'Repeat on' : 'Repeat off', () => { repeat = !repeat; store.set('repeat', repeat); drawNow(); toast(repeat ? 'Repeat on' : 'Repeat off'); }],
+    [sleepLabel(), () => openSleep()],
+    ['Album', () => openAlbum(t.album, t.url)],
+  ]);
+}
+// What is switched on stays visible, now that its button is in the menu.
+const songState = () => [`Song ${at + 1} of ${queue.length}`, repeat && 'Repeat on', (sleepAt || sleepAtEnd) && sleepLabel()].filter(Boolean).join(' · ');
 function openNow() {
   if (screen !== 'now') nowFrom = screen;
-  const n = $('nowPlaying'), pic = el('cover huge'), info = el('info'), c = el('controls'), c2 = el('controls'), line = el('line');
-  c.dataset.row = 'controls'; c2.dataset.row = 'controls2';
+  const n = $('nowPlaying'), pic = el('cover huge'), info = el('info'), c = el('controls'), line = el('line');
+  c.dataset.row = 'controls';
   const control = (id, label, action) => { const x = focusable(el('btn', _(label)), action); x.id = id; return x; };
-  c.append(control('mPrev', 'Previous', () => skip(-1)), control('mPlay', '', toggleMusic), control('mNext', 'Next', () => skip(1)),
-    control('mRepeat', '', () => { repeat = !repeat; store.set('repeat', repeat); drawNow(); }));
-  c2.append(control('mFavourite', '', () => { toggleFavourite(queue[at]); drawNow(); }), control('mPlaylist', 'Add to playlist', () => openPlaylists(queue[at])), control('mSleep', '', () => openSleep()), control('mAlbum', 'Album', () => { if (queue[at]) openAlbum(queue[at].album, queue[at].url); }), control('mLyrics', 'Lyrics', () => pressLyrics()), control('mStyle', 'Style', () => openLyricsStyle()), control('mWrong', 'Wrong lyrics', () => wrongLyrics()));
+  const round = (id, name, action) => { const x = control(id, '', action); x.classList.add('round'); setIcon(x, name); return x; };
+  c.append(round('mPrev', 'Previous', () => skip(-1)), round('mPlay', 'Play', toggleMusic), round('mNext', 'Next', () => skip(1)),
+    control('mLyrics', 'Lyrics', () => pressLyrics()), control('mMore', 'More', () => openSongMenu()));
   line.append(el(''));
-  info.append(el('count'), el('', '', 'h1'), el('meta'), line, el('times'), c, c2);
+  info.append(el('count'), el('', '', 'h1'), el('meta'), line, el('times'), c);
   const stage = el('stage');
   stage.append(pic, el('words'), info);
   n.replaceChildren(stage);
@@ -225,13 +247,10 @@ function openNow() {
 function drawNow() {
   const n = $('nowPlaying'), t = queue[at];
   if (screen !== 'now' || !t || !n.firstChild) return;
-  n.querySelector('.count').textContent = _(`Song ${at + 1} of ${queue.length}`);
+  n.querySelector('.count').textContent = _(songState());
   n.querySelector('h1').textContent = t.title;
   n.querySelector('.meta').textContent = [t.artist, t.album.title].filter(Boolean).join(' · ');
-  $('mPlay').textContent = _(audio.paused ? '▶  Play' : '❚❚  Pause');
-  $('mFavourite').textContent = _(isFavourite(t) ? '✓  Favourite' : 'Add to favourites');
-  $('mSleep').textContent = _(sleepLabel());
-  $('mRepeat').textContent = _(repeat ? 'Repeat on' : 'Repeat off');
+  setIcon($('mPlay'), audio.paused ? 'Play' : 'Pause');
   const pic = n.querySelector('.cover');
   if (pic.dataset.key !== t.album.key) {
     const next = el('cover huge');

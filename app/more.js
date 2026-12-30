@@ -401,10 +401,7 @@ function drawLyrics() {
   if (screen !== 'now' || !box) return;
   const reading = lyricsShown && lyrics.length > 0;
   $('mLyrics').hidden = !lyrics.length && (onlineLyrics() !== 'ask' || !!(queue[at] && queue[at].album.demo));
-  $('mAlbum').hidden = reading;
-  $('mWrong').hidden = !reading || !lyricsId;
-  $('mStyle').hidden = !reading;
-  if (focused && focused.hidden && $('nowPlaying').contains(focused)) focus($(focused === $('mLyrics') || $('mLyrics').hidden ? 'mAlbum' : 'mLyrics'));
+  if (focused === $('mLyrics') && focused.hidden) focus($('mMore'));
   $('mLyrics').textContent = _(reading ? 'Hide lyrics' : 'Lyrics');
   $('nowPlaying').classList.toggle('reading', reading);
   const shown = lyricsOf + lyrics.length + '|' + lyricsId;

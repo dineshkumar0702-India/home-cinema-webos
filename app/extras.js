@@ -132,7 +132,7 @@ setInterval(() => {
   const left = sleepAt - Date.now();
   if (left <= 0) return sleepNow();
   if (left <= 60000 && !sleepWarned) { sleepWarned = true; if (playing || !audio.paused) toast('The sleep timer stops this in 1 minute'); }
-  if (screen === 'now') $('mSleep').textContent = _(sleepLabel());
+  if (screen === 'now' && queue[at]) $('nowPlaying').querySelector('.count').textContent = _(songState());
 }, 1000);
 
 // ---------- Favourites, playlists and recently played ----------
