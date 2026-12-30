@@ -265,7 +265,8 @@ Newest on the NAS|NAS पर सबसे नए|NAS ನಲ್ಲಿ ಹೊಸ�
 Opening|शुरुआत|ಆರಂಭ|ప్రారంభం
 Logo and sound|लोगो और आवाज़|ಲೋಗೋ ಮತ್ತು ಧ್ವನಿ|లోగో మరియు ధ్వని
 Logo only|सिर्फ़ लोगो|ಲೋಗೋ ಮಾತ್ರ|లోగో మాత్రమే
-What you see and hear when Home Cinema opens.|Home Cinema खुलने पर जो दिखता और सुनाई देता है।|Home Cinema ತೆರೆದಾಗ ಕಾಣುವ ಮತ್ತು ಕೇಳುವ ಆರಂಭ.|Home Cinema తెరిచినప్పుడు కనిపించేది, వినిపించేది.`;
+What you see and hear when Home Cinema opens.|Home Cinema खुलने पर जो दिखता और सुनाई देता है।|Home Cinema ತೆರೆದಾಗ ಕಾಣುವ ಮತ್ತು ಕೇಳುವ ಆರಂಭ.|Home Cinema తెరిచినప్పుడు కనిపించేది, వినిపించేది.
+You may also like|आपको ये भी पसंद आ सकते हैं|ನಿಮಗೆ ಇವೂ ಇಷ್ಟವಾಗಬಹುದು|మీకు ఇవి కూడా నచ్చవచ్చు`;
 const GENRES = `
 Action|ऐक्शन|ಆಕ್ಷನ್|యాక్షన్
 Adventure|रोमांच|ಸಾಹಸ|సాహసం

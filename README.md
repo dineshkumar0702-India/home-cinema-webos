@@ -13,6 +13,7 @@ A Netflix / Apple TV style app that plays the movies, shows and music on your ow
 - Skip intro, playback speed, and a sleep timer
 - A connection check that shows whether your network is fast enough for your videos
 - Surprise me, which picks a movie you have not watched
+- You may also like, which suggests similar titles from your own NAS
 - Cast, ratings and collections, and browsing by language or genre
 - Kids mode with a PIN
 - Your phone as a remote
@@ -90,7 +91,7 @@ Many MKV and 4K files do not play in a computer browser. That is normal; the TV 
 
     npm run package
 
-This creates `dist/com.homecinema.nas_1.8.0_all.ipk`.
+This creates `dist/com.homecinema.nas_1.9.0_all.ipk`.
 
 ## Step 6: Prepare the TV
 
@@ -106,7 +107,7 @@ Run these one at a time. Replace `TV_IP` and `PASSPHRASE` with your own values:
 
     npx ares-setup-device --add mytv -i "host=TV_IP" -i "port=9922" -i "username=prisoner"
     npx ares-novacom --device mytv --getkey --passphrase PASSPHRASE
-    npx ares-install --device mytv dist/com.homecinema.nas_1.8.0_all.ipk
+    npx ares-install --device mytv dist/com.homecinema.nas_1.9.0_all.ipk
     npx ares-launch --device mytv com.homecinema.nas
 
 Home Cinema opens on the TV and stays in its list of apps. You can now turn Key Server off.

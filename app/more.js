@@ -5,6 +5,8 @@ function aboutRows(v) {
   const group = info.collection && collections().find((c) => c.key === 'c:' + info.collection.id);
   const others = group ? group.movies.filter((m) => m !== v) : [];
   if (others.length) rows.push(row('More in this collection', others.map((m) => card(m, captionOf(m), () => openDetail(m), others.some((x) => artFor(x).poster)))));
+  const like = alike(v);
+  if (like.length) rows.push(row('You may also like', like.map((m) => card(m, m.kind === 'show' ? `${m.episodes.length} episodes` : captionOf(m), () => openDetail(m), like.some((x) => artFor(x).poster)))));
   if (info.people && info.people.length) {
     const r = row('Cast', info.people.map((p) => {
       const c = el('tile person'), pic = el('cover');
@@ -16,6 +18,30 @@ function aboutRows(v) {
     rows.push(r);
   }
   return rows;
+}
+// Titles on this NAS that share something with this one, best match first. Worked out here; nothing is sent out.
+const genresOf = (info) => new Set((info.genres || []).flatMap((g) => g.replace('Sci-Fi', 'Science Fiction').split(' & '))); // shows have joined names
+function alike(v) {
+  const all = [...lib.movies, ...lib.shows], info = artFor(v), mine = genresOf(info), names = new Set((info.people || []).map((p) => p.name)), counts = new Map();
+  if (!mine.size && !names.size) return [];
+  const facts = all.map((m) => { const a = artFor(m), g = genresOf(a); for (const k of [...g, 'l:' + a.language]) counts.set(k, (counts.get(k) || 0) + 1); return [m, a, g]; });
+  const rare = (k) => Math.log(1 + all.length / (counts.get(k) || 1)); // what few titles have says more
+  const year = (m) => m.year || +(/\((\d{4})\)$/.exec(artFor(m).match || '') || [])[1] || 0;
+  const series = (a) => a.collection && a.collection.id, sum = (list) => list.reduce((n, k) => n + rare(k), 0);
+  const found = [];
+  for (const [m, a, g] of facts) {
+    if (m === v || m.key === v.key || m.incomplete || (series(a) && series(a) === series(info))) continue; // its own series has a row already
+    const shared = [...g].filter((k) => mine.has(k)), people = (a.people || []).filter((p) => names.has(p.name)).length;
+    const tongue = a.language && a.language === info.language ? rare('l:' + a.language) : 0;
+    if (!shared.length && !people && tongue < rare('') / 3) continue; // a language that few titles have is enough
+    let score = 4 * sum(shared) / (sum([...new Set([...g, ...mine])]) || 1) + 1.5 * Math.min(3, people);
+    score += tongue;
+    if (year(m) && year(v)) score += Math.max(0, 0.5 - Math.abs(year(m) - year(v)) / 40);
+    score += (Number(a.rating) || 0) / 20 - (isWatched(m) ? 1 : 0);
+    found.push([score, m, series(a)]);
+  }
+  const taken = new Map();
+  return found.sort((x, y) => y[0] - x[0]).filter(([, , s]) => { if (!s) return true; taken.set(s, (taken.get(s) || 0) + 1); return taken.get(s) <= 2; }).slice(0, 10).map((x) => x[1]);
 }
 // Films of one series, oldest first. One film alone is not a collection.
 function collections() {
